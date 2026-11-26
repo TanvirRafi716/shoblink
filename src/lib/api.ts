@@ -1,0 +1,177 @@
+import type { LinkItem, ProfileConfig } from '../types';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+}
+
+export interface SessionPayload {
+  user: AuthUser | null;
+  profile?: ProfileConfig | null;
+  links?: LinkItem[];
+  showBranding?: boolean;
+  published?: boolean;
+  plan?: 'free' | 'pro';
+  planExpiresAt?: string | null;
+  isAdmin?: boolean;
+}
+
+export interface AdminCoupon {
+  code: string;
+  durationDays: number | null;
+  maxUses: number;
+  usedCount: number;
+  active: boolean;
+  note: string;
+  createdAt: string;
+}
+
+export interface AdminRedemption {
+  id: string;
+  code: string;
+  email: string;
+  username: string;
+  redeemedAt: string;
+}
+
+export interface AdminPayload {
+  stats: { totalUsers: number; proUsers: number };
+  coupons: AdminCoupon[];
+  redemptions: AdminRedemption[];
+}
+
+export interface AnalyticsDay {
+  label: string;
+  views: number;
+  clicks: number;
+  visitors: number;
+  [key: string]: string | number;
+}
+
+export interface AnalyticsPayload {
+  totalViews: number;
+  todayViews: number;
+  totalClicks: number;
+  periodClicks: number;
+  ctr: number;
+  series: AnalyticsDay[];
+  recentActivity: { id: string; title: string; clickedAt: string }[];
+  devices: { device: string; cnt: number }[];
+  sources: { referrer: string; cnt: number }[];
+}
+
+export function safeHref(raw: string): string | null {
+  const s = (raw || '').trim();
+  if (!s) return null;
+  const lower = s.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+    return null;
+  }
+  if (lower.startsWith('https://') || lower.startsWith('http://') || lower.startsWith('mailto:')) {
+    return s;
+  }
+  return `https://${s.replace(/^\/+/, '')}`;
+}
+
+async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers || {}),
+    },
+    credentials: 'include',
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
+export const api = {
+  getSession: () => jsonFetch<SessionPayload>('/api/auth'),
+  signup: (payload: { email: string; password: string; username: string; name?: string }) =>
+    jsonFetch<SessionPayload>('/api/auth?action=signup', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    jsonFetch<SessionPayload>('/api/auth?action=login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  logout: () =>
+    jsonFetch<{ ok: boolean }>('/api/auth?action=logout', {
+      method: 'POST',
+    }),
+  getPublicProfile: (username: string) =>
+    jsonFetch<{ profile: ProfileConfig; links: LinkItem[]; showBranding: boolean }>(
+      `/api/profile?username=${encodeURIComponent(username)}`,
+    ),
+  saveProfile: (payload: { profile: ProfileConfig; showBranding: boolean; published: boolean }) =>
+    jsonFetch<{ profile: ProfileConfig }>('/api/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  saveLinks: (links: LinkItem[]) =>
+    jsonFetch<{ links: LinkItem[] }>('/api/links', {
+      method: 'PUT',
+      body: JSON.stringify({ links }),
+    }),
+  getAnalytics: (days: 7 | 30 | 90 = 30) =>
+    jsonFetch<AnalyticsPayload>(`/api/analytics?days=${days}`),
+  trackView: (username: string) =>
+    fetch('/api/click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'view', username }),
+      keepalive: true,
+    }).catch(() => {}),
+  trackClick: (linkId: string) =>
+    fetch('/api/click', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ linkId }),
+      keepalive: true,
+    }).catch(() => {}),
+  redeemCoupon: (code: string) =>
+    jsonFetch<{ ok: boolean; plan: 'free' | 'pro'; planExpiresAt: string | null; durationDays: number | null }>(
+      '/api/coupon',
+      {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      },
+    ),
+  getAdminData: () => jsonFetch<AdminPayload>('/api/admin'),
+  unlockAdmin: (pin: string) =>
+    jsonFetch<{ ok: boolean; unlocked: boolean }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'unlock', pin }),
+    }),
+  lockAdmin: () =>
+    jsonFetch<{ ok: boolean; locked: boolean }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'lock' }),
+    }),
+  createCoupon: (payload: {
+    code?: string;
+    durationDays: number | null;
+    maxUses: number;
+    note?: string;
+  }) =>
+    jsonFetch<{ coupon: AdminCoupon }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'create', ...payload }),
+    }),
+  toggleCoupon: (code: string, active: boolean) =>
+    jsonFetch<{ ok: boolean }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'toggle', code, active }),
+    }),
+  deleteCoupon: (code: string) =>
+    jsonFetch<{ ok: boolean }>('/api/admin', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'delete', code }),
+    }),
+};

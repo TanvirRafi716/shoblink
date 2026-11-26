@@ -1,0 +1,55 @@
+const u = (id: string, w = 800, h?: number) =>
+  `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}${h ? `&h=${h}` : ""}&q=80`;
+
+export const img = u;
+
+export const AVATARS = {
+  maya: `${import.meta.env.BASE_URL}maya-avatar.jpg`,
+  leo: u("photo-1500648767791-00dcc994a43e", 400, 400),
+  ava: u("photo-1752446955843-9fc2a5c57aa9", 400, 400),
+  kai: u("photo-1778307663034-5787c235eff6", 400, 400),
+  sofia: u("photo-1787001703164-8a0f21298a71", 400, 400),
+  daniel: u("photo-1507003211169-0a1dd7228f2d", 400, 400),
+  priya: u("photo-1765334666990-1bf2ce733864", 400, 400),
+  marcus: u("photo-1757744705465-ea08b0ddc38a", 400, 400),
+  noah: u("photo-1590086782792-42dd2350140d", 400, 400),
+  lina: u("flagged/photo-1579657751995-516aecec2f8b", 400, 400),
+  ethan: u("photo-1600603406200-5b2a104684ac", 400, 400),
+  zara: u("photo-1773592618846-932ea51f04d9", 400, 400),
+  omar: u("photo-1528892952291-009c663ce843", 400, 400),
+  chloe: u("photo-1752446955845-d6aa651e4cd8", 400, 400),
+  ryan: u("flagged/photo-1579657831048-d1f1ec408e3b", 400, 400),
+  hana: u("photo-1777747264916-46210a84b9c2", 400, 400),
+};
+
+export const COVERS = {
+  gradientWarm: u("photo-1635776062043-223faf322554", 1200),
+  gradientCool: u("photo-1635776063328-153b13e3c245", 1200),
+  pinkSky: u("photo-1554034483-04fda0d3507b", 1200),
+  code: u("photo-1489875347897-49f64b51c1f8", 1200),
+  monitor: u("photo-1599837565318-67429bde7162", 1200),
+  laptop: u("photo-1562813733-b31f71025d54", 1200),
+  cafe: u("photo-1598468872842-d39d85892daf", 1200),
+  glass: u("photo-1598468861060-35ec59804027", 1200),
+  patio: u("photo-1792803004902-4f68db1ebe8a", 1200),
+  gaming: u("photo-1616588589676-62b3bd4ff6d2", 1200),
+  gaming2: u("photo-1696710257827-75e2e5954059", 1200),
+  gaming3: u("photo-1593305841991-05c297ba4575", 1200),
+  mountains: u("photo-1604223190546-a43e4c7f29d7", 1200),
+  greenMountains: u("photo-1612441804231-77a36b284856", 1200),
+  sunbeams: u("photo-1757269267274-085b02b0ce8a", 1200),
+  desk: u("photo-1502810190503-8303352d0dd1", 1200),
+  desk2: u("photo-1693159682618-074078ed271e", 1200),
+  desk3: u("photo-1614624533048-a9c2f9cb5a96", 1200),
+  stage: u("photo-1600779547877-be592ef5aad3", 1200),
+  stage2: u("photo-1576514129883-2f1d47a65da6", 1200),
+  musicRoom: u("photo-1514320291840-2e0a9bf2a9ae", 1200),
+  office: u("photo-1517048676732-d65bc937f952", 1200),
+  office2: u("photo-1606836591695-4d58a73eba1e", 1200),
+  books: u("photo-1503676260728-1c00da094a0b", 1200),
+  books2: u("photo-1517673132405-a56a62b18caf", 1200),
+  product1: u("photo-1611930022073-b7a4ba5fcccd", 600),
+  product2: u("photo-1599742018014-68242d3b2651", 600),
+  product3: u("photo-1642683496509-121deffa9cf0", 600),
+  product4: u("photo-1615739137453-bcadd839a913", 600),
+};
