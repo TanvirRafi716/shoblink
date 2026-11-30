@@ -20,6 +20,7 @@ import {
 import { PageHeader } from "./Dashboard";
 import { navigate, useApp } from "../../store";
 import { compressImageFile } from "../../lib/image";
+import { validateHandle } from "../../lib/handles";
 import { COLOR_SWATCHES, FONTS, GRADIENT_PRESETS, THEMES, themeById } from "../../data/themes";
 import { AVATARS, COVERS } from "../../data/images";
 import { PLATFORMS, PlatformIcon } from "../../components/icons";
@@ -389,8 +390,10 @@ function ProfilePanel() {
                 })
               }
             />
-            {profileError && (
-              <p className="mt-1.5 text-xs font-medium text-coral">{profileError}</p>
+            {(validateHandle(profile.username) || profileError) && (
+              <p className="mt-1.5 text-xs font-medium text-coral">
+                {validateHandle(profile.username) || profileError}
+              </p>
             )}
           </Field>
           <Field label="Bio" hint={`${profile.bio.length}/160`} className="sm:col-span-2">

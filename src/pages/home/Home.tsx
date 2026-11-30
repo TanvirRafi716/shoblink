@@ -21,6 +21,7 @@ import {
   Music2,
 } from "lucide-react";
 import { goToSection, navigate, useApp } from "../../store";
+import { cleanHandleInput, validateHandle } from "../../lib/handles";
 import { Logo, PlatformIcon } from "../../components/icons";
 import { cx } from "../../components/ui";
 import { CREATORS } from "../../data/sample";
@@ -70,17 +71,21 @@ function SectionIntro({
 }
 
 export function ClaimForm({ id, onColor }: { id: string; onColor?: boolean }) {
-  const { user, updateProfile } = useApp();
+  const { user, updateProfile, toast } = useApp();
   const [name, setName] = useState("");
   return (
     <form
       className={cx("h-claim", onColor && "h-claim-on-color")}
       onSubmit={(e) => {
         e.preventDefault();
-        const handle = name
-          .trim()
-          .toLowerCase()
-          .replace(/[^a-z0-9_.]/g, "");
+        const handle = cleanHandleInput(name);
+        if (handle) {
+          const err = validateHandle(handle);
+          if (err) {
+            toast(err);
+            return;
+          }
+        }
         if (user) {
           if (handle) updateProfile({ username: handle });
           navigate("/dashboard/appearance");

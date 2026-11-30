@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSessionUserId, sanitizeColor, sanitizeImageUrl, sanitizeUrl, verifyCsrfOrigin } from './_lib/auth.js';
 import { getSql, mapLinkRow, mapProfileRow } from './_lib/db.js';
-import { FREE_MAX_SOCIALS, FREE_THEME_ID, getUserPlan } from './_lib/plan.js';
+import { FREE_MAX_SOCIALS, FREE_THEME_ID, getUserPlan, validateServerHandle } from './_lib/plan.js';
 
 function detectDevice(ua: string): 'Mobile' | 'Tablet' | 'Desktop' {
   const s = ua.toLowerCase();
@@ -86,24 +86,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .replace(/[^a-z0-9_.]/g, '')
         .slice(0, 30);
 
-      const RESERVED_HANDLES = new Set([
-        'dashboard',
-        'login',
-        'signup',
-        'api',
-        'u',
-        'components',
-        'explore',
-        'pricing',
-        'about',
-        'privacy',
-        'sitemap.xml',
-        'robots.txt',
-      ]);
-
       if (cleanHandle) {
-        if (RESERVED_HANDLES.has(cleanHandle)) {
-          return res.status(400).json({ error: 'This username is reserved' });
+        const handleErr = validateServerHandle(cleanHandle);
+        if (handleErr) {
+          return res.status(400).json({ error: handleErr });
         }
         const conflict = await sql`
           SELECT user_id FROM profiles WHERE LOWER(username) = ${cleanHandle} AND user_id != ${userId}

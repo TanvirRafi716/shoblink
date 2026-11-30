@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { AlertTriangle, BadgeCheck, Globe, Mail } from "lucide-react";
 import { navigate, useApp } from "../../store";
+import { validateHandle } from "../../lib/handles";
 import {
   Button,
   Card,
@@ -86,8 +87,10 @@ export default function Settings() {
                     })
                   }
                 />
-                {profileError && (
-                  <p className="mt-1.5 text-xs font-medium text-coral">{profileError}</p>
+                {(validateHandle(profile.username) || profileError) && (
+                  <p className="mt-1.5 text-xs font-medium text-coral">
+                    {validateHandle(profile.username) || profileError}
+                  </p>
                 )}
               </Field>
             </div>

@@ -4,6 +4,89 @@ export const FREE_MAX_LINKS = 1;
 export const FREE_MAX_SOCIALS = 2;
 export const FREE_THEME_ID = 'aurora';
 
+export const RESERVED_HANDLES = new Set([
+  'login',
+  'signin',
+  'signup',
+  'register',
+  'logout',
+  'signout',
+  'auth',
+  'oauth',
+  'dashboard',
+  'admin',
+  'administrator',
+  'root',
+  'system',
+  'api',
+  'app',
+  'u',
+  'user',
+  'users',
+  'profile',
+  'account',
+  'settings',
+  'billing',
+  'upgrade',
+  'pro',
+  'pricing',
+  'plan',
+  'plans',
+  'coupon',
+  'coupons',
+  'analytics',
+  'appearance',
+  'links',
+  'mypage',
+  'overview',
+  'about',
+  'privacy',
+  'terms',
+  'tos',
+  'contact',
+  'support',
+  'help',
+  'faq',
+  'blog',
+  'docs',
+  'status',
+  'explore',
+  'home',
+  'index',
+  'search',
+  'components',
+  'assets',
+  'static',
+  'public',
+  'favicon.ico',
+  'favicon.png',
+  'logo.png',
+  'robots.txt',
+  'sitemap.xml',
+  'www',
+  'mail',
+  'email',
+  'shoblink',
+  'shoblink.me',
+  'official',
+  'verify',
+  'verified',
+  'security',
+  'null',
+  'undefined',
+]);
+
+export function validateServerHandle(handle: string): string | null {
+  if (handle.length < 2) return 'Username must be at least 2 characters';
+  if (handle.startsWith('.') || handle.endsWith('.') || handle.includes('..')) {
+    return 'Username cannot start, end, or repeat dots';
+  }
+  if (RESERVED_HANDLES.has(handle)) {
+    return `"${handle}" is a reserved name — please choose another username`;
+  }
+  return null;
+}
+
 export type PlanTier = 'free' | 'pro';
 
 export interface UserPlanInfo {

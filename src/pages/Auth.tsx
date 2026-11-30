@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
 import { navigate, useApp } from "../store";
+import { cleanHandleInput, validateHandle } from "../lib/handles";
 import { Logo } from "../components/icons";
 import { ProfilePhone } from "../components/profile";
 import { DEFAULT_LINKS, DEFAULT_PROFILE } from "../data/sample";
@@ -31,9 +32,18 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
     [name, username],
   );
 
+  const handleError = mode === "signup" && username ? validateHandle(username) : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    if (mode === "signup") {
+      const hErr = validateHandle(username);
+      if (hErr) {
+        setError(hErr);
+        return;
+      }
+    }
     setLoading(true);
     try {
       if (mode === "signup") {
@@ -143,10 +153,11 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                     required
                     placeholder="yourname"
                     value={username}
-                    onChange={(e) =>
-                      setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ""))
-                    }
+                    onChange={(e) => setUsername(cleanHandleInput(e.target.value))}
                   />
+                  {handleError && (
+                    <p className="mt-1.5 text-xs font-medium text-coral">{handleError}</p>
+                  )}
                 </Field>
 
                 <Field label="Display Name">

@@ -11,23 +11,9 @@ import {
   verifyPassword,
 } from './_lib/auth.js';
 import { getSql, mapLinkRow, mapProfileRow } from './_lib/db.js';
-import { getUserPlan } from './_lib/plan.js';
+import { getUserPlan, validateServerHandle } from './_lib/plan.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const RESERVED_HANDLES = new Set([
-  'dashboard',
-  'login',
-  'signup',
-  'api',
-  'u',
-  'components',
-  'explore',
-  'pricing',
-  'about',
-  'privacy',
-  'sitemap.xml',
-  'robots.txt',
-]);
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
@@ -95,11 +81,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .replace(/[^a-z0-9_.]/g, '')
         .slice(0, 30);
 
-      if (cleanHandle.length < 2) {
-        return res.status(400).json({ error: 'Username must be at least 2 characters' });
-      }
-      if (RESERVED_HANDLES.has(cleanHandle)) {
-        return res.status(400).json({ error: 'This username is reserved' });
+      const handleErr = validateServerHandle(cleanHandle);
+      if (handleErr) {
+        return res.status(400).json({ error: handleErr });
       }
 
       const existingEmail = await sql`SELECT id FROM users WHERE email = ${cleanEmail}`;
