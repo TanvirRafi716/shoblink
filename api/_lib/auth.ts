@@ -191,13 +191,22 @@ export function sanitizeUrl(raw: unknown): string {
   return `https://${s.replace(/^\/+/, '')}`;
 }
 
-/** Sanitize avatar/cover image URLs (allow https://, http://, or local /path) */
+/** Sanitize avatar/cover/thumbnail image URLs (allow https://, http://, local /path, or safe compressed raster data URLs) */
+const SAFE_DATA_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+
 export function sanitizeImageUrl(raw: unknown): string {
-  const s = String(raw ?? '').trim().slice(0, 600);
+  const s = String(raw ?? '').trim();
   if (!s) return '';
-  const lower = s.toLowerCase();
-  if (lower.startsWith('https://') || lower.startsWith('http://') || s.startsWith('/')) {
-    return s.replace(/["'()<>]/g, '');
+  if (s.startsWith('data:image/')) {
+    if (s.length <= 350_000 && SAFE_DATA_IMAGE_RE.test(s)) {
+      return s;
+    }
+    return '';
+  }
+  const clipped = s.slice(0, 600);
+  const lower = clipped.toLowerCase();
+  if (lower.startsWith('https://') || lower.startsWith('http://') || clipped.startsWith('/')) {
+    return clipped.replace(/["'()<>]/g, '');
   }
   return '';
 }

@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { navigate, useApp } from "../../store";
+import { compressImageFile } from "../../lib/image";
 import type { LinkItem, Platform } from "../../types";
 import { PLATFORMS, PlatformIcon } from "../../components/icons";
 import {
@@ -915,11 +916,16 @@ function LinkEditor({
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) {
-                  set({ thumbnail: URL.createObjectURL(f) });
+                e.target.value = "";
+                if (!f) return;
+                try {
+                  const dataUrl = await compressImageFile(f, 600, 0.82);
+                  set({ thumbnail: dataUrl });
                   toast("Thumbnail added");
+                } catch {
+                  toast("Could not process image — try a JPG or PNG");
                 }
               }}
             />

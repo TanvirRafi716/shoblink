@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "./Dashboard";
 import { navigate, useApp } from "../../store";
+import { compressImageFile } from "../../lib/image";
 import { COLOR_SWATCHES, FONTS, GRADIENT_PRESETS, THEMES, themeById } from "../../data/themes";
 import { AVATARS, COVERS } from "../../data/images";
 import { PLATFORMS, PlatformIcon } from "../../components/icons";
@@ -310,11 +311,17 @@ function ProfilePanel() {
       <Panel title="Profile photo">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
           <div className="relative mx-auto shrink-0 sm:mx-0">
-            <img
-              src={profile.avatar}
-              alt="Current profile photo"
-              className="size-24 rounded-full object-cover ring-1 ring-line"
-            />
+            {profile.avatar ? (
+              <img
+                src={profile.avatar}
+                alt="Current profile photo"
+                className="size-24 rounded-full object-cover ring-1 ring-line"
+              />
+            ) : (
+              <div className="grid size-24 place-items-center rounded-full bg-gradient-to-br from-[#0ea5e9] to-[#14b8a6] text-2xl font-bold text-white ring-1 ring-line">
+                {(profile.name || profile.username || "S").slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <button
               aria-label="Upload photo"
               onClick={() => fileRef.current?.click()}
@@ -327,11 +334,16 @@ function ProfilePanel() {
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) {
-                  updateProfile({ avatar: URL.createObjectURL(f) });
+                e.target.value = "";
+                if (!f) return;
+                try {
+                  const dataUrl = await compressImageFile(f, 400, 0.84);
+                  updateProfile({ avatar: dataUrl });
                   toast("Profile photo updated");
+                } catch {
+                  toast("Could not process image — try a JPG or PNG");
                 }
               }}
             />
@@ -638,11 +650,16 @@ function BackgroundPanel() {
               type="file"
               accept="image/*"
               className="hidden"
-              onChange={(e) => {
+              onChange={async (e) => {
                 const f = e.target.files?.[0];
-                if (f) {
-                  updateProfile({ bgImage: URL.createObjectURL(f), textColor: "#FFFFFF" });
+                e.target.value = "";
+                if (!f) return;
+                try {
+                  const dataUrl = await compressImageFile(f, 1080, 0.78);
+                  updateProfile({ bgImage: dataUrl, textColor: "#FFFFFF" });
                   toast("Background image updated");
+                } catch {
+                  toast("Could not process image — try a JPG or PNG");
                 }
               }}
             />

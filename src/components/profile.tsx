@@ -20,7 +20,7 @@ export function profileBg(p: ProfileConfig): string {
     case "gradient":
       return `linear-gradient(${p.gradient.angle}deg, ${p.gradient.from} 0%, ${p.gradient.via} 50%, ${p.gradient.to} 100%)`;
     case "image":
-      return `linear-gradient(180deg, rgba(12,10,28,.25), rgba(12,10,28,.6)), url(${p.bgImage}) center/cover no-repeat`;
+      return `linear-gradient(180deg, rgba(12,10,28,.25), rgba(12,10,28,.6)), url("${p.bgImage}") center/cover no-repeat`;
     case "solid":
       return p.solid;
     default:
