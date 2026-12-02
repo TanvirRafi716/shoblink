@@ -105,6 +105,16 @@ export const api = {
     jsonFetch<{ ok: boolean }>('/api/auth?action=logout', {
       method: 'POST',
     }),
+  forgotPassword: (email: string) =>
+    jsonFetch<{ ok: boolean; message: string }>('/api/auth?action=forgot', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (payload: { email: string; code: string; newPassword: string }) =>
+    jsonFetch<{ ok: boolean }>('/api/auth?action=reset', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   getPublicProfile: (username: string) =>
     jsonFetch<{ profile: ProfileConfig; links: LinkItem[]; showBranding: boolean }>(
       `/api/profile?username=${encodeURIComponent(username)}`,

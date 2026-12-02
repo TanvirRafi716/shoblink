@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, User } from "lucide-react";
 import { navigate, useApp } from "../store";
+import { api } from "../lib/api";
 import { cleanHandleInput, validateHandle } from "../lib/handles";
 import { Logo } from "../components/icons";
 import { ProfilePhone } from "../components/profile";
@@ -14,13 +15,16 @@ function getInitialHandle() {
 
 export default function Auth({ initialMode = "login" }: { initialMode?: "login" | "signup" }) {
   const { login, signup, toast } = useApp();
-  const [mode, setMode] = useState<"login" | "signup">(initialMode);
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">(initialMode);
+  const [forgotStep, setForgotStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [resetCode, setResetCode] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [username, setUsername] = useState(getInitialHandle);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
 
   const previewProfile = useMemo(
@@ -37,6 +41,7 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setInfo("");
     if (mode === "signup") {
       const hErr = validateHandle(username);
       if (hErr) {
@@ -46,6 +51,21 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
     }
     setLoading(true);
     try {
+      if (mode === "forgot") {
+        if (forgotStep === "email") {
+          const res = await api.forgotPassword(email);
+          setInfo(res.message || "Check your inbox for the 6-digit reset code.");
+          setForgotStep("code");
+        } else {
+          await api.resetPassword({ email, code: resetCode, newPassword: password });
+          toast("Password reset! You can log in now");
+          setPassword("");
+          setResetCode("");
+          setForgotStep("email");
+          setMode("login");
+        }
+        return;
+      }
       if (mode === "signup") {
         await signup(email, password, username, name || username);
         toast("Account created! Welcome to Shob Link");
@@ -108,12 +128,20 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
           </div>
 
           <h1 className="text-3xl sm:text-[34px] font-semibold tracking-[-0.03em] text-ink leading-tight">
-            {mode === "signup" ? "Claim your Shob Link" : "Welcome back"}
+            {mode === "signup"
+              ? "Claim your Shob Link"
+              : mode === "forgot"
+                ? "Reset your password"
+                : "Welcome back"}
           </h1>
           <p className="mt-2 text-sm text-ink-3 leading-relaxed">
             {mode === "signup"
               ? "Set up your creator page in seconds and share it everywhere."
-              : "Log in to manage your links, appearance, and audience analytics."}
+              : mode === "forgot"
+                ? forgotStep === "email"
+                  ? "Enter your account email and we’ll send a 6-digit reset code."
+                  : "Enter the 6-digit code sent to your email and choose a new password."
+                : "Log in to manage your links, appearance, and audience analytics."}
           </p>
 
           {/* Compact live handle preview for mobile & tablet */}
@@ -141,6 +169,11 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
           {error && (
             <div className="mt-5 rounded-xl border border-coral/30 bg-coral-50 px-4 py-3 text-xs font-medium text-coral">
               {error}
+            </div>
+          )}
+          {info && (
+            <div className="mt-5 rounded-xl border border-mint/30 bg-mint-50 px-4 py-3 text-xs font-medium text-[#0F766E]">
+              {info}
             </div>
           )}
 
@@ -182,50 +215,96 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
               />
             </Field>
 
-            <Field label="Password">
-              <div className="relative">
+            {mode === "forgot" && forgotStep === "code" && (
+              <Field label="6-Digit Reset Code">
                 <Input
-                  icon={<Lock className="size-4" />}
-                  type={showPass ? "text" : "password"}
+                  icon={<KeyRound className="size-4" />}
+                  inputMode="numeric"
                   required
-                  minLength={6}
-                  placeholder="At least 6 characters"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="pr-10"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={resetCode}
+                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="font-mono tracking-widest"
                 />
-                <button
-                  type="button"
-                  onClick={() => setShowPass((v) => !v)}
-                  aria-label={showPass ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink cursor-pointer"
-                >
-                  {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                </button>
-              </div>
-            </Field>
+              </Field>
+            )}
+
+            {(mode !== "forgot" || forgotStep === "code") && (
+              <Field
+                label={mode === "forgot" ? "New Password" : "Password"}
+                hint={
+                  mode === "login" ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError("");
+                        setInfo("");
+                        setForgotStep("email");
+                        setPassword("");
+                        setMode("forgot");
+                      }}
+                      className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  ) : undefined
+                }
+              >
+                <div className="relative">
+                  <Input
+                    icon={<Lock className="size-4" />}
+                    type={showPass ? "text" : "password"}
+                    required
+                    minLength={6}
+                    placeholder="At least 6 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPass((v) => !v)}
+                    aria-label={showPass ? "Hide password" : "Show password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink cursor-pointer"
+                  >
+                    {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </Field>
+            )}
 
             <Button type="submit" variant="dark" size="lg" className="w-full mt-2" disabled={loading}>
               {loading
                 ? "Please wait..."
                 : mode === "signup"
                   ? "Create free account"
-                  : "Log in"}
+                  : mode === "forgot"
+                    ? forgotStep === "email"
+                      ? "Send 6-digit code"
+                      : "Reset password"
+                    : "Log in"}
               {!loading && <ArrowRight className="size-4" />}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-xs text-ink-3">
-            {mode === "signup" ? "Already have an account?" : "Don’t have a page yet?"}{" "}
+            {mode === "forgot"
+              ? "Remembered your password?"
+              : mode === "signup"
+                ? "Already have an account?"
+                : "Don’t have a page yet?"}{" "}
             <button
               type="button"
               onClick={() => {
                 setError("");
-                setMode(mode === "signup" ? "login" : "signup");
+                setInfo("");
+                setForgotStep("email");
+                setMode(mode === "login" ? "signup" : "login");
               }}
               className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
             >
-              {mode === "signup" ? "Log in" : "Claim your link"}
+              {mode === "login" ? "Claim your link" : "Log in"}
             </button>
           </p>
         </div>
