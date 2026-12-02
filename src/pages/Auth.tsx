@@ -13,6 +13,16 @@ function getInitialHandle() {
   return (params.get("handle") || "").toLowerCase().replace(/[^a-z0-9_.]/g, "");
 }
 
+function getInitialError() {
+  const params = new URLSearchParams(window.location.search);
+  const err = params.get("error");
+  if (!err) return "";
+  if (err === "google_not_configured") return "Google Sign-In is not configured yet.";
+  if (err === "google_unverified") return "Your Google account email is not verified.";
+  if (err.startsWith("google_")) return "Google Sign-In was cancelled or failed. Please try again.";
+  return "";
+}
+
 export default function Auth({ initialMode = "login" }: { initialMode?: "login" | "signup" }) {
   const { login, signup, toast } = useApp();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">(initialMode);
@@ -23,7 +33,7 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
   const [showPass, setShowPass] = useState(false);
   const [username, setUsername] = useState(getInitialHandle);
   const [name, setName] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(getInitialError);
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -177,7 +187,45 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          {mode !== "forgot" && (
+            <div className="mt-6">
+              <a
+                href={
+                  mode === "signup" && username && !handleError
+                    ? `/api/auth?action=google-start&handle=${encodeURIComponent(username)}`
+                    : "/api/auth?action=google-start"
+                }
+                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#DCE5F1] bg-white px-5 text-sm font-semibold text-ink shadow-[0_4px_14px_-8px_rgba(16,48,90,0.22)] transition hover:bg-[#F8FAFC] active:scale-[.98]"
+              >
+                <svg className="size-[18px]" viewBox="0 0 24 24" aria-hidden>
+                  <path
+                    fill="#4285F4"
+                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                Continue with Google
+              </a>
+              <div className="my-5 flex items-center gap-3">
+                <span className="h-px flex-1 bg-line" />
+                <span className="text-[11px] font-medium text-ink-4 uppercase">or with email</span>
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className={mode === "forgot" ? "mt-6 space-y-4" : "space-y-4"}>
             {mode === "signup" && (
               <>
                 <Field label="Username">
