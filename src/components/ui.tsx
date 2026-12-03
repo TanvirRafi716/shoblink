@@ -45,7 +45,7 @@ export function Button({
   return (
     <button
       className={cx(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-all duration-200 active:scale-[.97] disabled:opacity-50",
+        "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[transform,background-color,color,border-color,box-shadow,filter] duration-150 active:scale-[.97] disabled:opacity-50",
         variants[variant],
         sizes[size],
         className,
@@ -364,13 +364,13 @@ export function Modal({
       aria-modal="true"
     >
       <div
-        className="animate-fade-up absolute inset-0 bg-[#0A1424]/45 backdrop-blur-md"
-        style={{ animationDuration: ".2s" }}
+        className="animate-fade-up absolute inset-0 bg-[#0A1424]/50"
+        style={{ animationDuration: ".15s" }}
         onClick={onClose}
       />
       <div
         className={cx(
-          "animate-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[28px] border border-white/85 bg-white/95 shadow-[0_32px_90px_-24px_rgba(10,20,36,0.5)] backdrop-blur-2xl sm:rounded-[28px]",
+          "animate-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-[28px] border border-white/90 bg-white shadow-[0_32px_90px_-24px_rgba(10,20,36,0.45)] sm:rounded-[28px]",
           width,
         )}
       >
@@ -465,7 +465,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <div
       className={cx(
-        "dash-card rounded-[26px] border border-white/95 bg-white/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_40px_-24px_rgba(16,48,90,0.2)]",
+        "dash-card rounded-[26px] border border-white/95 bg-white/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_2px_6px_-2px_rgba(16,48,90,0.06),0_14px_34px_-22px_rgba(16,48,90,0.2)] [contain:layout_style]",
         className,
       )}
     >

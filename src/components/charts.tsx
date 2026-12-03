@@ -1,18 +1,4 @@
-import { memo, useId, type ReactNode } from "react";
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { memo, useId, useState, type ReactNode } from "react";
 
 export const fmt = (n: number) =>
   n >= 1_000_000
@@ -23,50 +9,31 @@ export const fmt = (n: number) =>
 
 const useSafeId = () => useId().replace(/[^a-zA-Z0-9]/g, "");
 
-type TipEntry = {
-  name?: string | number;
-  value?: number | string;
-  color?: string;
-  dataKey?: string | number;
-  payload?: { color?: string };
-};
-
-function ChartTip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: readonly TipEntry[];
-  label?: ReactNode;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-xl border border-white/10 bg-ink px-3.5 py-2.5 text-white shadow-xl">
-      {label && <p className="mb-1.5 text-[11px] font-semibold text-white/55">{label}</p>}
-      {payload.map((p) => (
-        <p
-          key={String(p.dataKey ?? p.name)}
-          className="flex items-center gap-2 text-[13px] font-semibold"
-        >
-          <span
-            className="size-2 rounded-full"
-            style={{ background: p.color ?? p.payload?.color }}
-          />
-          <span className="text-white/70 capitalize">{p.name}</span>
-          <span className="ml-auto pl-3 tabular-nums">
-            {typeof p.value === "number" ? p.value.toLocaleString() : p.value}
-          </span>
-        </p>
-      ))}
-    </div>
-  );
-}
-
-const axisTick = { fill: "#8E8BA6", fontSize: 12, fontWeight: 500 };
-
 type Row = { label: string } & Record<string, string | number>;
 
+function smoothPath(points: { x: number; y: number }[], minY: number, maxY: number) {
+  if (points.length === 0) return "";
+  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  const clampY = (y: number) => Math.max(minY, Math.min(maxY, y));
+  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i === 0 ? i : i - 1];
+    const p1 = points[i];
+    const p2 = points[i + 1];
+    const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
+    // Monotone-safe tangents: flatten slope at local peaks/valleys (e.g. 0) so curve never overshoots
+    const m1 = (p1.y - p0.y) * (p2.y - p1.y) <= 0 ? 0 : (p2.y - p0.y) / 6;
+    const m2 = (p2.y - p1.y) * (p3.y - p2.y) <= 0 ? 0 : (p3.y - p1.y) / 6;
+    const cp1x = p1.x + (p2.x - p1.x) / 3;
+    const cp1y = clampY(p1.y + m1);
+    const cp2x = p2.x - (p2.x - p1.x) / 3;
+    const cp2y = clampY(p2.y - m2);
+    d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+  }
+  return d;
+}
+
+/** Zero-dependency smooth SVG AreaTrend (replaces ~450 kB Recharts bundle) */
 export const AreaTrend = memo(function AreaTrend({
   data,
   series,
@@ -79,60 +46,188 @@ export const AreaTrend = memo(function AreaTrend({
   axis?: boolean;
 }) {
   const id = useSafeId();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const vw = 680;
+  const vh = height;
+  const padL = axis ? 42 : 4;
+  const padR = 10;
+  const padT = 14;
+  const padB = axis ? 28 : 6;
+  const plotW = vw - padL - padR;
+  const plotH = Math.max(40, vh - padT - padB);
+
+  const maxVal = Math.max(
+    1,
+    ...data.flatMap((row) => series.map((s) => Number(row[s.key]) || 0)),
+  );
+  const niceMax = maxVal <= 4 ? Math.ceil(maxVal) : Math.ceil(maxVal / 4) * 4;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+
+  const xFor = (i: number) =>
+    data.length <= 1 ? padL + plotW / 2 : padL + (i / (data.length - 1)) * plotW;
+  const yFor = (v: number) => padT + plotH - (Math.max(0, v) / niceMax) * plotH;
+
+  const labelStep = Math.max(1, Math.ceil(data.length / 7));
+  const activeRow = hoverIdx !== null ? data[hoverIdx] : null;
+  const activeX = hoverIdx !== null ? xFor(hoverIdx) : 0;
+
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 10, right: 6, left: axis ? -14 : 0, bottom: 0 }}>
+    <div
+      className="relative w-full select-none"
+      style={{ height }}
+      onMouseLeave={() => setHoverIdx(null)}
+    >
+      <svg
+        viewBox={`0 0 ${vw} ${vh}`}
+        preserveAspectRatio="none"
+        className="block size-full overflow-visible"
+      >
         <defs>
           {series.map((s) => (
             <linearGradient key={s.key} id={`${id}${s.key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity={0.35} />
+              <stop offset="0%" stopColor={s.color} stopOpacity={0.32} />
               <stop offset="100%" stopColor={s.color} stopOpacity={0} />
             </linearGradient>
           ))}
         </defs>
-        {axis && <CartesianGrid vertical={false} stroke="#EEEBF7" strokeDasharray="4 4" />}
-        {axis && (
-          <XAxis
-            dataKey="label"
-            tickLine={false}
-            axisLine={false}
-            tick={axisTick}
-            minTickGap={28}
-            tickMargin={10}
-          />
-        )}
-        {axis && (
-          <YAxis tickLine={false} axisLine={false} tick={axisTick} tickFormatter={fmt} width={48} />
-        )}
-        <Tooltip
-          isAnimationActive={false}
-          content={(p) => (
-            <ChartTip
-              active={p.active}
-              payload={p.payload as readonly TipEntry[]}
-              label={p.label as ReactNode}
+
+        {axis &&
+          ticks.map((t) => {
+            const y = padT + plotH * (1 - t);
+            return (
+              <g key={t}>
+                <line
+                  x1={padL}
+                  x2={vw - padR}
+                  y1={y}
+                  y2={y}
+                  stroke="#EEEBF7"
+                  strokeDasharray="4 4"
+                />
+                <text
+                  x={padL - 8}
+                  y={y + 4}
+                  textAnchor="end"
+                  fill="#8E8BA6"
+                  fontSize="11"
+                  fontWeight="500"
+                >
+                  {fmt(Math.round(niceMax * t))}
+                </text>
+              </g>
+            );
+          })}
+
+        {axis &&
+          data.map((row, i) => {
+            if (i % labelStep !== 0 && i !== data.length - 1) return null;
+            return (
+              <text
+                key={`${row.label}-${i}`}
+                x={xFor(i)}
+                y={vh - 6}
+                textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}
+                fill="#8E8BA6"
+                fontSize="11"
+                fontWeight="500"
+              >
+                {row.label}
+              </text>
+            );
+          })}
+
+        {series.map((s) => {
+          const pts = data.map((row, i) => ({
+            x: xFor(i),
+            y: yFor(Number(row[s.key]) || 0),
+          }));
+          if (!pts.length) return null;
+          const line = smoothPath(pts, padT, padT + plotH);
+          const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+          return (
+            <g key={s.key}>
+              <path d={area} fill={`url(#${id}${s.key})`} />
+              <path
+                d={line}
+                fill="none"
+                stroke={s.color}
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
+          );
+        })}
+
+        {hoverIdx !== null && activeRow && (
+          <g pointerEvents="none">
+            <line
+              x1={activeX}
+              x2={activeX}
+              y1={padT}
+              y2={padT + plotH}
+              stroke="#B19FFC"
+              strokeWidth="1.5"
+              strokeDasharray="4 4"
             />
-          )}
-          cursor={{ stroke: "#B19FFC", strokeWidth: 1.5, strokeDasharray: "4 4" }}
-        />
-        {series.map((s) => (
-          <Area
-            key={s.key}
-            type="monotone"
-            dataKey={s.key}
-            name={s.name}
-            stroke={s.color}
-            strokeWidth={2.5}
-            fill={`url(#${id}${s.key})`}
-            activeDot={{ r: 5, strokeWidth: 3, stroke: "#fff" }}
-            isAnimationActive={false}
-          />
-        ))}
-      </AreaChart>
-    </ResponsiveContainer>
+            {series.map((s) => (
+              <circle
+                key={s.key}
+                cx={activeX}
+                cy={yFor(Number(activeRow[s.key]) || 0)}
+                r="5"
+                fill={s.color}
+                stroke="#fff"
+                strokeWidth="2.5"
+              />
+            ))}
+          </g>
+        )}
+
+        {/* Invisible hit columns for crisp 60fps hover */}
+        {data.map((row, i) => {
+          const colW = data.length > 0 ? plotW / data.length : plotW;
+          const x = Math.max(padL, xFor(i) - colW / 2);
+          return (
+            <rect
+              key={`hit-${i}`}
+              x={x}
+              y={padT}
+              width={Math.max(6, colW)}
+              height={plotH}
+              fill="transparent"
+              onMouseEnter={() => setHoverIdx(i)}
+            />
+          );
+        })}
+      </svg>
+
+      {hoverIdx !== null && activeRow && (
+        <div
+          className="pointer-events-none absolute top-2 z-20 rounded-xl border border-white/10 bg-ink px-3 py-2 text-white shadow-xl"
+          style={{
+            left: `${Math.min(78, Math.max(6, (activeX / vw) * 100))}%`,
+            transform: activeX / vw > 0.65 ? "translateX(-100%)" : "translateX(8px)",
+          }}
+        >
+          <p className="mb-1 text-[11px] font-semibold text-white/60">{activeRow.label}</p>
+          {series.map((s) => (
+            <p key={s.key} className="flex items-center gap-2 text-[12.5px] font-semibold">
+              <span className="size-2 rounded-full" style={{ background: s.color }} />
+              <span className="text-white/75 capitalize">{s.name}</span>
+              <span className="ml-auto pl-3 tabular-nums">
+                {(Number(activeRow[s.key]) || 0).toLocaleString()}
+              </span>
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
   );
 });
 
+/** Zero-dependency crisp SVG BarTrend */
 export const BarTrend = memo(function BarTrend({
   data,
   dataKey,
@@ -147,52 +242,103 @@ export const BarTrend = memo(function BarTrend({
   colors?: [string, string];
 }) {
   const id = useSafeId();
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+
+  const vw = 540;
+  const vh = height;
+  const padL = 40;
+  const padR = 8;
+  const padT = 12;
+  const padB = 26;
+  const plotW = vw - padL - padR;
+  const plotH = Math.max(40, vh - padT - padB);
+
+  const maxVal = Math.max(1, ...data.map((r) => Number(r[dataKey]) || 0));
+  const niceMax = maxVal <= 4 ? Math.ceil(maxVal) : Math.ceil(maxVal / 4) * 4;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const slotW = data.length > 0 ? plotW / data.length : plotW;
+  const barW = Math.max(4, Math.min(28, slotW * 0.65));
+  const labelStep = Math.max(1, Math.ceil(data.length / 7));
+  const activeRow = hoverIdx !== null ? data[hoverIdx] : null;
+
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart
-        data={data}
-        margin={{ top: 10, right: 6, left: -14, bottom: 0 }}
-        barCategoryGap="22%"
-      >
+    <div
+      className="relative w-full select-none"
+      style={{ height }}
+      onMouseLeave={() => setHoverIdx(null)}
+    >
+      <svg viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" className="block size-full">
         <defs>
           <linearGradient id={`${id}bar`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor={colors[0]} />
             <stop offset="100%" stopColor={colors[1]} />
           </linearGradient>
         </defs>
-        <CartesianGrid vertical={false} stroke="#EEEBF7" strokeDasharray="4 4" />
-        <XAxis
-          dataKey="label"
-          tickLine={false}
-          axisLine={false}
-          tick={axisTick}
-          minTickGap={20}
-          tickMargin={10}
-        />
-        <YAxis tickLine={false} axisLine={false} tick={axisTick} tickFormatter={fmt} width={48} />
-        <Tooltip
-          isAnimationActive={false}
-          content={(p) => (
-            <ChartTip
-              active={p.active}
-              payload={p.payload as readonly TipEntry[]}
-              label={p.label as ReactNode}
-            />
-          )}
-          cursor={{ fill: "rgba(114,87,245,.07)", radius: 8 }}
-        />
-        <Bar
-          dataKey={dataKey}
-          name={name}
-          fill={`url(#${id}bar)`}
-          radius={[7, 7, 3, 3]}
-          isAnimationActive={false}
-        />
-      </BarChart>
-    </ResponsiveContainer>
+        {ticks.map((t) => {
+          const y = padT + plotH * (1 - t);
+          return (
+            <g key={t}>
+              <line x1={padL} x2={vw - padR} y1={y} y2={y} stroke="#EEEBF7" strokeDasharray="4 4" />
+              <text x={padL - 8} y={y + 4} textAnchor="end" fill="#8E8BA6" fontSize="11" fontWeight="500">
+                {fmt(Math.round(niceMax * t))}
+              </text>
+            </g>
+          );
+        })}
+        {data.map((row, i) => {
+          const val = Math.max(0, Number(row[dataKey]) || 0);
+          const h = (val / niceMax) * plotH;
+          const cx = padL + slotW * i + slotW / 2;
+          const x = cx - barW / 2;
+          const y = padT + plotH - h;
+          return (
+            <g key={`${row.label}-${i}`} onMouseEnter={() => setHoverIdx(i)}>
+              <rect x={padL + slotW * i} y={padT} width={slotW} height={plotH} fill="transparent" />
+              {hoverIdx === i && (
+                <rect
+                  x={padL + slotW * i + 2}
+                  y={padT}
+                  width={Math.max(2, slotW - 4)}
+                  height={plotH}
+                  rx="6"
+                  fill="rgba(114,87,245,.07)"
+                />
+              )}
+              {h > 0 && (
+                <rect x={x} y={y} width={barW} height={h} rx="5" fill={`url(#${id}bar)`} />
+              )}
+              {(i % labelStep === 0 || i === data.length - 1) && (
+                <text x={cx} y={vh - 6} textAnchor="middle" fill="#8E8BA6" fontSize="11" fontWeight="500">
+                  {row.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
+      </svg>
+
+      {hoverIdx !== null && activeRow && (
+        <div
+          className="pointer-events-none absolute top-2 z-20 rounded-xl border border-white/10 bg-ink px-3 py-2 text-white shadow-xl"
+          style={{
+            left: `${Math.min(76, Math.max(8, ((padL + slotW * hoverIdx) / vw) * 100))}%`,
+          }}
+        >
+          <p className="mb-1 text-[11px] font-semibold text-white/60">{activeRow.label}</p>
+          <p className="flex items-center gap-2 text-[12.5px] font-semibold">
+            <span className="size-2 rounded-full" style={{ background: colors[0] }} />
+            <span className="text-white/75 capitalize">{name}</span>
+            <span className="ml-auto pl-3 tabular-nums">
+              {(Number(activeRow[dataKey]) || 0).toLocaleString()}
+            </span>
+          </p>
+        </div>
+      )}
+    </div>
   );
 });
 
+/** Zero-dependency crisp SVG Donut */
 export const Donut = memo(function Donut({
   data,
   size = 180,
@@ -204,51 +350,56 @@ export const Donut = memo(function Donut({
   thickness?: number;
   center?: ReactNode;
 }) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const total = data.reduce((sum, d) => sum + Math.max(0, d.value), 0) || 1;
+  const r = (size - thickness) / 2;
+  const c = 2 * Math.PI * r;
+  let offset = 0;
+
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            innerRadius={size / 2 - thickness}
-            outerRadius={size / 2}
-            paddingAngle={2.5}
-            cornerRadius={6}
-            stroke="none"
-            startAngle={90}
-            endAngle={-270}
-            isAnimationActive={false}
-          >
-            {data.map((d) => (
-              <Cell key={d.name} fill={d.color} />
-            ))}
-          </Pie>
-          <Tooltip
-            isAnimationActive={false}
-            content={(p) => (
-              <ChartTip
-                active={p.active}
-                payload={(p.payload as readonly TipEntry[])?.map((x) => ({
-                  ...x,
-                  value: `${x.value}%`,
-                }))}
-              />
-            )}
-          />
-        </PieChart>
-      </ResponsiveContainer>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        {data.map((d, i) => {
+          const frac = Math.max(0, d.value) / total;
+          const dash = Math.max(0, frac * c - (data.length > 1 ? 3 : 0));
+          const dashOffset = -offset;
+          offset += frac * c;
+          return (
+            <circle
+              key={d.name}
+              cx={size / 2}
+              cy={size / 2}
+              r={r}
+              fill="none"
+              stroke={d.color}
+              strokeWidth={hoverIdx === i ? thickness + 2 : thickness}
+              strokeDasharray={`${dash} ${c}`}
+              strokeDashoffset={dashOffset}
+              strokeLinecap="round"
+              className="transition-[stroke-width] duration-150 cursor-pointer"
+              onMouseEnter={() => setHoverIdx(i)}
+              onMouseLeave={() => setHoverIdx(null)}
+            />
+          );
+        })}
+      </svg>
       {center && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-          {center}
+          {hoverIdx !== null && data[hoverIdx] ? (
+            <div>
+              <p className="text-lg font-bold tabular-nums text-ink">{data[hoverIdx].value}%</p>
+              <p className="text-[11px] font-medium text-ink-3">{data[hoverIdx].name}</p>
+            </div>
+          ) : (
+            center
+          )}
         </div>
       )}
     </div>
   );
 });
 
-/** Zero-overhead pure inline SVG sparkline (no ResizeObserver or Recharts mount lag) */
+/** Zero-overhead pure inline SVG sparkline */
 export const Sparkline = memo(function Sparkline({
   values,
   color,

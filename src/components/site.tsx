@@ -31,7 +31,7 @@ export function SiteNav({ current }: { current: string }) {
         home
           ? "home-nav border-b-0 bg-transparent pointer-events-none"
           : scrolled || open
-            ? "border-b border-line bg-paper/85 backdrop-blur-xl"
+            ? "border-b border-line bg-paper/95 shadow-[0_4px_20px_-14px_rgba(10,20,36,0.16)]"
             : "border-b border-transparent",
       )}
     >

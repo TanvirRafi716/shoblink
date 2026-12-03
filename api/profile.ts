@@ -104,6 +104,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS feed_gallery JSONB DEFAULT '[]'::jsonb`.catch(() => {});
       await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS products JSONB DEFAULT '[]'::jsonb`.catch(() => {});
       await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS social_links JSONB DEFAULT '{}'::jsonb`.catch(() => {});
+      await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS email_block JSONB`.catch(() => {});
+      await sql`ALTER TABLE profiles ADD COLUMN IF NOT EXISTS email_block JSONB`.catch(() => {});
 
       const cleanSocialLinks: Record<string, string> = {};
       if (profile.socialLinks && typeof profile.socialLinks === 'object') {
@@ -159,6 +161,16 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         angle: Math.max(0, Math.min(360, Number(rawGrad.angle) || 135)),
       };
 
+      const rawEmailBlock = profile.emailBlock;
+      const cleanEmailBlock =
+        rawEmailBlock && typeof rawEmailBlock === 'object' && rawEmailBlock.enabled
+          ? {
+              enabled: true,
+              title: String(rawEmailBlock.title || 'Join my newsletter').slice(0, 80),
+              subtitle: String(rawEmailBlock.subtitle || 'Get updates right in your inbox.').slice(0, 140),
+            }
+          : null;
+
       // Server-side Free vs Pro enforcement (clamps Pro-only fields if user is on Free plan)
       const planInfo = await getUserPlan(sql, userId);
       const isPro = planInfo?.plan === 'pro';
@@ -171,6 +183,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const enforcedVideo = isPro ? cleanVideo : null;
       const enforcedGallery = isPro ? cleanGallery : [];
       const enforcedProducts = isPro ? cleanProducts : [];
+      const enforcedEmailBlock = isPro ? cleanEmailBlock : null;
       const enforcedSocials = Array.isArray(profile.socials)
         ? profile.socials.slice(0, isPro ? 15 : FREE_MAX_SOCIALS)
         : [];
@@ -201,6 +214,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           featured_video = ${enforcedVideo ? JSON.stringify(enforcedVideo) : null}::jsonb,
           feed_gallery = ${JSON.stringify(enforcedGallery)}::jsonb,
           products = ${JSON.stringify(enforcedProducts)}::jsonb,
+          email_block = ${enforcedEmailBlock ? JSON.stringify(enforcedEmailBlock) : null}::jsonb,
           show_branding = ${enforcedShowBranding},
           published = ${Boolean(published ?? true)},
           updated_at = NOW()

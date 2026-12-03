@@ -1,9 +1,9 @@
-import { memo, type CSSProperties, type ReactNode } from "react";
-import { ArrowUpRight, BadgeCheck, ChevronRight, Play, Star } from "lucide-react";
-import type { LinkItem, ProfileConfig, ProfileContent } from "../types";
+import { memo, useState, type CSSProperties, type ReactNode } from "react";
+import { ArrowUpRight, BadgeCheck, Check, ChevronRight, Mail, Play, Star } from "lucide-react";
+import type { EmailBlockConfig, LinkItem, ProfileConfig, ProfileContent } from "../types";
 import { fontFamily, themeById } from "../data/themes";
 import { LogoMark, PlatformIcon, PLATFORMS } from "./icons";
-import { safeHref } from "../lib/api";
+import { api, safeHref } from "../lib/api";
 import { cx } from "./ui";
 
 export function isLightColor(hex: string) {
@@ -626,6 +626,19 @@ export function ProfileView({
           );
         })()}
 
+        {!hideExtras && p.emailBlock?.enabled && (
+          <EmailSignupBlock
+            username={p.username}
+            config={p.emailBlock}
+            profile={p}
+            panel={panel}
+            cardR={cardR}
+            muted={muted}
+            text={text}
+            compact={compact}
+          />
+        )}
+
         {showBranding && (
           <div className={cx("flex justify-center", compact ? "mt-6" : "mt-12")}>
             <span
@@ -639,6 +652,145 @@ export function ProfileView({
               <span className="font-bold">Shob Link</span>
             </span>
           </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Email signup block (isolated state so typing never re-renders ProfileView) ----------
+function EmailSignupBlock({
+  username,
+  config,
+  profile: p,
+  panel,
+  cardR,
+  muted,
+  text,
+  compact,
+}: {
+  username: string;
+  config: EmailBlockConfig;
+  profile: ProfileConfig;
+  panel: CSSProperties;
+  cardR: number;
+  muted: string;
+  text: string;
+  compact?: boolean;
+}) {
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = email.trim();
+    if (!clean || !clean.includes("@")) {
+      setErr("Enter a valid email address");
+      return;
+    }
+    setErr(null);
+    if (compact) {
+      setDone(true);
+      setEmail("");
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.subscribeEmail(username, clean);
+      setDone(true);
+      setEmail("");
+    } catch (error) {
+      setErr(error instanceof Error ? error.message : "Could not subscribe");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className={compact ? "mt-6" : "mt-10"}>
+      <div
+        className={compact ? "p-3" : "p-5"}
+        style={{ ...panel, borderRadius: cardR }}
+      >
+        <div className="flex items-start gap-2.5">
+          <span
+            className={cx(
+              "grid shrink-0 place-items-center rounded-full",
+              compact ? "size-7" : "size-9",
+            )}
+            style={{ background: mix(text, 12), color: text }}
+          >
+            <Mail className={compact ? "size-3.5" : "size-4"} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className={cx("font-bold leading-snug", compact ? "text-[12px]" : "text-[16px]")}>
+              {config.title || "Join my newsletter"}
+            </p>
+            {config.subtitle && (
+              <p
+                className={cx("mt-0.5 leading-snug", compact ? "text-[10px]" : "text-[13px]")}
+                style={{ color: muted }}
+              >
+                {config.subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+
+        {done ? (
+          <div
+            className={cx(
+              "mt-3 flex items-center gap-2 rounded-xl font-semibold",
+              compact ? "px-2.5 py-2 text-[11px]" : "px-3.5 py-2.5 text-sm",
+            )}
+            style={{ background: mix(text, 10), color: text }}
+          >
+            <Check className={compact ? "size-3.5" : "size-4"} />
+            <span>You’re subscribed! Thanks for joining.</span>
+          </div>
+        ) : (
+          <form onSubmit={onSubmit} className={cx("mt-3 flex gap-2", compact ? "flex-col" : "flex-col sm:flex-row")}>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@example.com"
+              aria-label="Email address"
+              className={cx(
+                "min-w-0 flex-1 outline-none",
+                compact ? "h-8 px-2.5 text-[11px]" : "h-11 px-3.5 text-sm",
+              )}
+              style={{
+                background: mix(text, 8),
+                color: text,
+                border: `1px solid ${mix(text, 18)}`,
+                borderRadius: p.buttonShape === "square" ? 6 : 999,
+              }}
+            />
+            <button
+              type="submit"
+              disabled={busy}
+              className={cx(
+                "shrink-0 font-bold transition hover:opacity-90 active:scale-[.98] disabled:opacity-60 cursor-pointer",
+                compact ? "h-8 px-3 text-[11px]" : "h-11 px-5 text-sm",
+              )}
+              style={{
+                ...buttonCss(p),
+                borderRadius: p.buttonShape === "square" ? 6 : 999,
+                boxShadow: "none",
+              }}
+            >
+              {busy ? "Joining..." : "Subscribe"}
+            </button>
+          </form>
+        )}
+        {err && (
+          <p className={cx("mt-1.5 font-medium", compact ? "text-[10px]" : "text-xs")} style={{ color: "#f87171" }}>
+            {err}
+          </p>
         )}
       </div>
     </div>

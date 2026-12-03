@@ -6,7 +6,7 @@ import { api, safeHref } from "../lib/api";
 import { ProfileView, isLightColor } from "../components/profile";
 import { Logo, LogoMark } from "../components/icons";
 import { Button, Modal, cx } from "../components/ui";
-import { FakeQr } from "./Landing";
+import { RealQr } from "../components/QrCode";
 import type { LinkItem, ProfileConfig, ProfileContent } from "../types";
 
 export default function PublicProfile({ handle }: { handle: string }) {
@@ -123,7 +123,7 @@ export default function PublicProfile({ handle }: { handle: string }) {
           <button
             onClick={() => navigate("/dashboard/my-page")}
             className={cx(
-              "flex h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold ring-1 transition active:scale-95 sm:px-4 sm:backdrop-blur-xl cursor-pointer",
+              "flex h-11 items-center gap-2 rounded-full px-3 text-sm font-semibold ring-1 transition active:scale-95 sm:px-4 cursor-pointer",
               chrome,
             )}
           >
@@ -138,7 +138,7 @@ export default function PublicProfile({ handle }: { handle: string }) {
             onClick={() => setShare(true)}
             aria-label="Share"
             className={cx(
-              "grid size-11 place-items-center rounded-full ring-1 transition active:scale-95 sm:backdrop-blur-xl cursor-pointer",
+              "grid size-11 place-items-center rounded-full ring-1 transition active:scale-95 cursor-pointer",
               chrome,
             )}
           >
@@ -208,7 +208,7 @@ export default function PublicProfile({ handle }: { handle: string }) {
       >
         <div className="flex flex-col items-center rounded-2xl bg-paper p-6">
           <div className="rounded-2xl bg-white p-3 shadow-soft">
-            <FakeQr size={150} />
+            <RealQr url={`https://${url}`} size={160} />
           </div>
           <Logo className="mt-4 scale-90" />
         </div>

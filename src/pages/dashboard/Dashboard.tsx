@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useState, type ReactNode } from "react";
 import {
   BarChart3,
   ChevronsUpDown,
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { navigate, useApp } from "../../store";
 import { Logo } from "../../components/icons";
-import { Avatar, Button, Tooltip, cx } from "../../components/ui";
+import { Avatar, Tooltip, cx } from "../../components/ui";
 import Overview from "./Overview";
 import MyPage from "./MyPage";
 import Links from "./Links";
@@ -88,7 +88,13 @@ export const SECTIONS = [
   },
 ] as const;
 
-export function UrlPill({ className, compact }: { className?: string; compact?: boolean }) {
+export const UrlPill = memo(function UrlPill({
+  className,
+  compact,
+}: {
+  className?: string;
+  compact?: boolean;
+}) {
   const { profile, toast } = useApp();
   const url = `shoblink.me/${profile.username}`;
   return (
@@ -131,7 +137,7 @@ export function UrlPill({ className, compact }: { className?: string; compact?: 
       </Tooltip>
     </div>
   );
-}
+});
 
 export function PageHeader({
   title,
@@ -155,7 +161,13 @@ export function PageHeader({
   );
 }
 
-function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => void }) {
+const Sidebar = memo(function Sidebar({
+  section,
+  onNavigate,
+}: {
+  section: string;
+  onNavigate?: () => void;
+}) {
   const { user, logout, profile, links, isPro, isAdmin, toast } = useApp();
   const go = (id: string) => {
     navigate(`/dashboard/${id}`);
@@ -167,8 +179,8 @@ function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => 
     { label: "Account", ids: isAdmin ? ["upgrade", "settings", "admin"] : ["upgrade", "settings"] },
   ];
   return (
-    <div className="dash-sidebar flex h-full flex-col rounded-[28px] border border-white/95 bg-white/92 px-3.5 pb-4 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_36px_-22px_rgba(16,48,90,0.18)]">
-      <div className="flex h-16 items-center px-2">
+    <div className="dash-sidebar flex h-full flex-col rounded-[26px] border border-white/95 bg-white/95 px-3 pb-3 text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_36px_-22px_rgba(16,48,90,0.18)]">
+      <div className="flex h-14 shrink-0 items-center px-2">
         <button onClick={() => navigate("/")} aria-label="Shob Link home" className="cursor-pointer">
           <Logo tone="ink" dot="#14B8A6" />
         </button>
@@ -176,11 +188,11 @@ function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => 
 
       <button
         onClick={() => go("my-page")}
-        className="mt-1 flex items-center gap-2.5 rounded-2xl border border-[#E2EAF4] bg-white/90 p-2.5 text-left shadow-[0_2px_10px_-6px_rgba(10,20,36,0.12)] transition hover:border-[#CBD5E1] hover:bg-white cursor-pointer"
+        className="flex shrink-0 items-center gap-2.5 rounded-2xl border border-[#E2EAF4] bg-white p-2 text-left shadow-[0_2px_10px_-6px_rgba(10,20,36,0.12)] transition hover:border-[#CBD5E1] cursor-pointer"
       >
-        <Avatar src={profile.avatar} alt={profile.name} size={34} />
+        <Avatar src={profile.avatar} alt={profile.name} size={32} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-semibold text-ink">
+          <span className="block truncate text-[13px] font-semibold text-ink">
             {profile.name}
           </span>
           <span className="block truncate font-mono text-[11px] text-ink-3">
@@ -190,13 +202,13 @@ function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => 
         <ChevronsUpDown className="size-3.5 text-ink-4" />
       </button>
 
-      <nav className="no-scrollbar mt-5 flex-1 space-y-5 overflow-y-auto">
+      <nav className="no-scrollbar mt-3.5 flex-1 space-y-3.5 overflow-y-auto overscroll-contain pr-0.5">
         {groups.map((g) => (
           <div key={g.label}>
-            <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wide text-ink-4">
+            <p className="px-3 pb-1 text-[10.5px] font-semibold tracking-wide text-ink-4">
               {g.label}
             </p>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {g.ids.map((id) => {
                 const s = SECTIONS.find((x) => x.id === id)!;
                 const active = section === s.id;
@@ -206,13 +218,13 @@ function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => 
                     onClick={() => go(s.id)}
                     aria-current={active ? "page" : undefined}
                     className={cx(
-                      "flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13.5px] transition-all cursor-pointer",
+                      "flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-[13px] transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer",
                       active
-                        ? "bg-[#0A1424] font-semibold text-white shadow-[0_10px_24px_-10px_rgba(10,20,36,0.55)]"
-                        : "text-ink-2 hover:bg-white/90 hover:text-ink",
+                        ? "bg-[#0A1424] font-semibold text-white ring-1 ring-inset ring-white/10 shadow-[0_8px_18px_-8px_rgba(10,20,36,0.52)]"
+                        : "text-ink-2 hover:bg-[#F3F6FA] hover:text-ink",
                     )}
                   >
-                    <s.icon className={cx("size-4", active ? "text-[#2DD4BF]" : "text-ink-3")} />
+                    <s.icon className={cx("size-4 shrink-0", active ? "text-[#2DD4BF]" : "text-ink-3")} />
                     {s.label}
                     {s.id === "links" && (
                       <span
@@ -246,17 +258,17 @@ function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => 
         ))}
       </nav>
 
-      <div className="space-y-2 border-t border-[#E2EAF4]/80 pt-3">
+      <div className="mt-2 shrink-0 space-y-1.5 border-t border-[#E2EAF4]/80 pt-2.5">
         {user && (
-          <div className="rounded-2xl border border-[#E2EAF4] bg-white/80 px-3 py-2.5">
-            <p className="truncate text-[11.5px] font-medium text-ink">{user.email}</p>
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#E2EAF4] bg-[#F8FAFC] px-2.5 py-2">
+            <p className="truncate text-[11px] font-medium text-ink">{user.email}</p>
             <button
               onClick={async () => {
                 await logout();
                 toast("Logged out");
                 navigate("/");
               }}
-              className="mt-1 text-[11px] font-semibold text-coral hover:underline cursor-pointer"
+              className="shrink-0 text-[11px] font-semibold text-coral hover:underline cursor-pointer"
             >
               Log out
             </button>
@@ -264,20 +276,28 @@ function Sidebar({ section, onNavigate }: { section: string; onNavigate?: () => 
         )}
         <button
           onClick={() => navigate("/")}
-          className="flex h-9 w-full items-center gap-2.5 rounded-xl px-3 text-[13px] font-medium text-ink-3 transition hover:bg-white/90 hover:text-ink cursor-pointer"
+          className="flex h-8 w-full items-center gap-2 rounded-xl px-2.5 text-[12.5px] font-medium text-ink-3 transition hover:bg-[#F3F6FA] hover:text-ink cursor-pointer"
         >
-          <LogOut className="size-4" /> Back to site
+          <LogOut className="size-3.5" /> Back to site
         </button>
       </div>
     </div>
   );
-}
+});
 
 export default function Dashboard({ section }: { section: string }) {
   const { user, authLoading, profile, isPro, isAdmin } = useApp();
   const [drawer, setDrawer] = useState(false);
   const meta = SECTIONS.find((s) => s.id === section) ?? SECTIONS[0];
   useEffect(() => setDrawer(false), [section]);
+  useEffect(() => {
+    if (!drawer) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [drawer]);
 
   if (authLoading) {
     return (
@@ -319,13 +339,15 @@ export default function Dashboard({ section }: { section: string }) {
   }
 
   return (
-    <div className="relative min-h-screen lg:p-3.5 lg:pl-[284px]">
-      {/* Fixed full-page coastal aurora gradient behind the entire dashboard */}
+    <div className="relative min-h-[100dvh] lg:p-3.5 lg:pl-[284px]">
+      {/* Fixed full-page coastal aurora gradient (locked to 100lvh so mobile URL bar never resizes it) */}
       <div
         aria-hidden
-        className="pointer-events-none fixed inset-0 -z-10"
+        className="pointer-events-none fixed top-0 left-0 -z-10 h-[100lvh] w-full"
         style={{
           transform: "translateZ(0)",
+          willChange: "transform",
+          contain: "strict",
           background:
             "radial-gradient(62vw 58vh at 6% 4%, rgba(143, 240, 224, 0.72), transparent 62%), radial-gradient(58vw 56vh at 96% 8%, rgba(156, 207, 255, 0.72), transparent 62%), radial-gradient(48vw 50vh at 88% 82%, rgba(255, 208, 176, 0.58), transparent 64%), radial-gradient(46vw 48vh at 14% 92%, rgba(255, 240, 184, 0.55), transparent 64%), linear-gradient(160deg, #E8F5F6 0%, #EAF2FB 50%, #F4F0F7 100%)",
         }}
@@ -335,16 +357,13 @@ export default function Dashboard({ section }: { section: string }) {
       </aside>
 
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-[#0A1424]/35 backdrop-blur-xs" onClick={() => setDrawer(false)} />
-          <aside
-            className="animate-fade-up absolute inset-y-2 left-2 w-[272px]"
-            style={{ animationDuration: ".2s" }}
-          >
+        <div className="fixed inset-0 z-50 h-[100dvh] lg:hidden">
+          <div className="absolute inset-0 bg-[#0A1424]/40" onClick={() => setDrawer(false)} />
+          <aside className="absolute inset-y-2 left-2 w-[272px] max-w-[82vw]">
             <button
               aria-label="Close menu"
               onClick={() => setDrawer(false)}
-              className="absolute top-4 right-4 z-20 grid size-8 place-items-center rounded-full text-ink-3 hover:bg-black/[.06] hover:text-ink"
+              className="absolute top-3.5 right-3.5 z-20 grid size-8 place-items-center rounded-full text-ink-3 hover:bg-black/[.06] hover:text-ink cursor-pointer"
             >
               <X className="size-4" />
             </button>
@@ -404,12 +423,14 @@ export default function Dashboard({ section }: { section: string }) {
           </div>
         </header>
         <main className="mx-auto max-w-[1280px] px-4 pt-7 pb-28 sm:px-7 lg:px-9 lg:pb-12">
-          {content}
+          <div key={meta.id} className="dash-view-in">
+            {content}
+          </div>
         </main>
       </div>
 
       {/* Mobile tab bar */}
-      <nav className="dash-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE5F1] bg-white/92 px-1.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] backdrop-blur-xl lg:hidden">
+      <nav className="dash-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[#DCE5F1] bg-white/98 px-1.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_-10px_rgba(16,48,90,0.12)] lg:hidden">
         <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5">
           {SECTIONS.filter((s) =>
             ["overview", "my-page", "links", "appearance", "analytics", "upgrade"].includes(s.id),

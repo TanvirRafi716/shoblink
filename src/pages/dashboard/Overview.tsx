@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -72,13 +72,19 @@ function StatBody({ s, series }: { s: StatItem; series: number[] }) {
   );
 }
 
-export function StatCard({ s, series }: { s: StatItem; series: number[] }) {
+export const StatCard = memo(function StatCard({
+  s,
+  series,
+}: {
+  s: StatItem;
+  series: number[];
+}) {
   return (
-    <div className="dash-card rounded-[26px] border border-white/95 bg-white/88 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_16px_40px_-24px_rgba(16,48,90,0.2)] transition-transform duration-200 hover:-translate-y-1">
+    <div className="dash-card rounded-[26px] border border-white/95 bg-white/92 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_2px_6px_-2px_rgba(16,48,90,0.06),0_14px_34px_-22px_rgba(16,48,90,0.2)] transition-transform duration-150 will-change-transform hover:-translate-y-0.5 [contain:layout_style]">
       <StatBody s={s} series={series} />
     </div>
   );
-}
+});
 
 export function KpiStrip({
   stats,
@@ -195,13 +201,17 @@ export default function Overview() {
   const pct = Math.round((done / checklist.length) * 100);
   const first = profile.name.split(" ")[0] || "there";
   const metricColor = { views: "#7257F5", clicks: "#FF7B73", visitors: "#477BFF" }[metric];
+  const trendSeries = useMemo(
+    () => [{ key: metric, color: metricColor, name: metric }],
+    [metric, metricColor],
+  );
   const recentActivity = analytics?.recentActivity ?? [];
 
   return (
     <div>
       {/* Signature Aurora Welcome Banner matching Home.tsx */}
       <div
-        className="relative mb-7 overflow-hidden rounded-[26px] p-6 text-white shadow-[0_22px_50px_-24px_rgba(10,20,36,0.55)] sm:p-7"
+        className="relative mb-7 overflow-hidden rounded-[26px] p-6 text-white ring-1 ring-inset ring-white/12 shadow-[0_2px_10px_-2px_rgba(10,20,36,0.28),0_22px_50px_-24px_rgba(10,20,36,0.55)] sm:p-7"
         style={{
           background:
             "radial-gradient(520px 260px at 88% 12%, rgba(20, 184, 166, 0.42), transparent 65%), radial-gradient(460px 260px at 12% 100%, rgba(56, 189, 248, 0.34), transparent 65%), #0A1424",
@@ -209,6 +219,10 @@ export default function Overview() {
       >
         <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
+            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-2.5 py-0.5 font-mono text-[11px] text-white/80">
+              <span className="size-1.5 rounded-full bg-[#2DD4BF]" />
+              shoblink.me/{profile.username}
+            </span>
             <h1 className="text-[28px] leading-tight font-bold tracking-[-0.035em] sm:text-[34px]">
               Hello, {first}
             </h1>
@@ -266,7 +280,7 @@ export default function Overview() {
             <div className="mt-6">
               <AreaTrend
                 data={data}
-                series={[{ key: metric, color: metricColor, name: metric }]}
+                series={trendSeries}
                 height={280}
               />
             </div>
@@ -347,7 +361,7 @@ export default function Overview() {
         </div>
 
         <div className="space-y-6">
-          <Card className="overflow-hidden xl:sticky xl:top-20">
+          <Card className="overflow-hidden">
             <div className="relative flex justify-center overflow-hidden bg-lilac pt-7">
               <div className="-mb-28">
                 <ProfilePhone

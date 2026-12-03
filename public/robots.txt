@@ -5,4 +5,4 @@ Disallow: /login
 Disallow: /signup
 Disallow: /api/
 
-Sitemap: https://shoblink.me/sitemap.xml
+Sitemap: https://www.shoblink.me/sitemap.xml

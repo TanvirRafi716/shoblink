@@ -89,6 +89,8 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T;
 }
 
+const analyticsCache = new Map<number, { ts: number; data: AnalyticsPayload }>();
+
 export const api = {
   getSession: () => jsonFetch<SessionPayload>('/api/auth'),
   signup: (payload: { email: string; password: string; username: string; name?: string }) =>
@@ -115,6 +117,30 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  changePassword: (payload: { currentPassword: string; newPassword: string }) =>
+    jsonFetch<{ ok: boolean }>('/api/auth?action=change-password', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteAccount: (confirm: string) =>
+    jsonFetch<{ ok: boolean }>('/api/auth?action=delete-account', {
+      method: 'POST',
+      body: JSON.stringify({ confirm }),
+    }),
+  subscribeEmail: (username: string, email: string) =>
+    jsonFetch<{ ok: boolean }>('/api/subscribers', {
+      method: 'POST',
+      body: JSON.stringify({ username, email }),
+    }),
+  getSubscribers: () =>
+    jsonFetch<{ subscribers: { id: string; email: string; subscribedAt: string }[] }>(
+      '/api/subscribers',
+    ),
+  deleteSubscriber: (id: string) =>
+    jsonFetch<{ ok: boolean }>('/api/subscribers', {
+      method: 'DELETE',
+      body: JSON.stringify({ id }),
+    }),
   getPublicProfile: (username: string) =>
     jsonFetch<{ profile: ProfileConfig; links: LinkItem[]; showBranding: boolean }>(
       `/api/profile?username=${encodeURIComponent(username)}`,
@@ -129,8 +155,15 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ links }),
     }),
-  getAnalytics: (days: 7 | 30 | 90 = 30) =>
-    jsonFetch<AnalyticsPayload>(`/api/analytics?days=${days}`),
+  getAnalytics: async (days: 7 | 30 | 90 = 30) => {
+    const cached = analyticsCache.get(days);
+    if (cached && Date.now() - cached.ts < 45_000) {
+      return cached.data;
+    }
+    const data = await jsonFetch<AnalyticsPayload>(`/api/analytics?days=${days}`);
+    analyticsCache.set(days, { ts: Date.now(), data });
+    return data;
+  },
   trackView: (username: string) =>
     fetch('/api/click', {
       method: 'POST',

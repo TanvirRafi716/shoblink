@@ -62,14 +62,12 @@ body.shob-home-active {
   max-width: none;
   height: 60px;
   padding: 0 8px 0 20px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 255, 255, 0.94);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 10px 26px -16px rgba(16, 48, 90, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 10px 26px -16px rgba(16, 48, 90, 0.24);
 }
 .home-nav nav > div:first-child > div > button {
   font-size: 15px;
@@ -344,14 +342,12 @@ body.shob-home-active {
   width: min(100%, 520px);
   margin-top: 36px;
   padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.92);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.62);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow:
     inset 0 1px 0 #fff,
-    0 20px 50px -20px rgba(16, 48, 90, 0.35);
+    0 20px 50px -20px rgba(16, 48, 90, 0.3);
   transition: box-shadow 0.2s;
 }
 .h-claim:focus-within {
@@ -2136,16 +2132,13 @@ body.shob-home-active {
   transform: translateX(-50%);
   border-radius: 50%;
   background:
-    radial-gradient(closest-side at 35% 50%, rgba(143, 240, 224, 0.55), transparent),
-    radial-gradient(closest-side at 65% 55%, rgba(156, 207, 255, 0.55), transparent);
-  filter: blur(30px);
+    radial-gradient(closest-side at 35% 50%, rgba(143, 240, 224, 0.48), transparent),
+    radial-gradient(closest-side at 65% 55%, rgba(156, 207, 255, 0.48), transparent);
   pointer-events: none;
 }
 .h-pricing-cards .grid > .bg-white {
-  border-color: rgba(255, 255, 255, 0.9);
-  background: var(--glass-bg);
-  backdrop-filter: blur(24px) saturate(170%);
-  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  border-color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.92);
   box-shadow: var(--glass-shadow);
 }
 .h-pricing-cards .grid > .bg-ink {
@@ -2858,4 +2851,11 @@ body.shob-home-active {
 .shob-home button,
 .shob-home a {
   touch-action: manipulation;
+}
+
+
+/* Skip layout/paint of off-screen homepage sections for buttery 60fps scrolling */
+.home-page > section:not(:first-of-type) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
 }

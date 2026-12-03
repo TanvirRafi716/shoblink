@@ -57,6 +57,12 @@ export interface ProductItem {
   url?: string;
 }
 
+export interface EmailBlockConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+}
+
 export interface ProfileConfig {
   name: string;
   username: string;
@@ -81,6 +87,7 @@ export interface ProfileConfig {
   featuredVideo?: FeaturedVideo | null;
   feedGallery?: string[];
   products?: ProductItem[];
+  emailBlock?: EmailBlockConfig | null;
 }
 
 export interface LinkItem {

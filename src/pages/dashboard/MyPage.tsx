@@ -14,7 +14,7 @@ import {
 } from "../../components/ui";
 import { ProfilePhone, ProfileView } from "../../components/profile";
 import { PLATFORMS, PlatformIcon, LogoMark } from "../../components/icons";
-import { FakeQr } from "../Landing";
+import { RealQr, downloadQrPng } from "../../components/QrCode";
 import { PageHeader } from "./Dashboard";
 import type { Platform } from "../../types";
 
@@ -58,18 +58,20 @@ export default function MyPage() {
                 </div>
               </div>
               <div className="flex items-center gap-4 rounded-2xl bg-white p-4 text-ink">
-                <FakeQr size={112} />
+                <RealQr url={`https://${url}`} size={112} />
                 <div className="space-y-2">
                   <p className="text-sm font-medium">QR code</p>
                   <Button
                     size="sm"
                     variant="soft"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(`https://${url}`).catch(() => {});
-                      toast("Profile link copied");
+                    onClick={async () => {
+                      await downloadQrPng(`https://${url}`, `shoblink-${profile.username}-qr.png`).catch(
+                        () => {},
+                      );
+                      toast("QR code PNG downloaded");
                     }}
                   >
-                    <Download className="size-3.5" /> Copy URL
+                    <Download className="size-3.5" /> Download PNG
                   </Button>
                 </div>
               </div>

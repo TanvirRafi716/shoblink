@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   featured_video JSONB,
   feed_gallery JSONB NOT NULL DEFAULT '[]',
   products JSONB NOT NULL DEFAULT '[]',
+  email_block JSONB,
   show_branding BOOLEAN NOT NULL DEFAULT TRUE,
   published BOOLEAN NOT NULL DEFAULT TRUE,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -105,4 +106,12 @@ CREATE TABLE IF NOT EXISTS password_resets (
   expires_at TIMESTAMPTZ NOT NULL,
   used BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS subscribers (
+  id BIGSERIAL PRIMARY KEY,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  email TEXT NOT NULL,
+  subscribed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, email)
 );

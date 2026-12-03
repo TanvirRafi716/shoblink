@@ -33,6 +33,7 @@ export function mapProfileRow(row: Record<string, any>) {
     featuredVideo: row.featured_video ?? null,
     feedGallery: Array.isArray(row.feed_gallery) ? row.feed_gallery : [],
     products: Array.isArray(row.products) ? row.products : [],
+    emailBlock: row.email_block && typeof row.email_block === 'object' ? row.email_block : null,
   };
 }
 

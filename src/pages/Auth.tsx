@@ -1,11 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Eye, EyeOff, KeyRound, Lock, Mail, User } from "lucide-react";
 import { navigate, useApp } from "../store";
 import { api } from "../lib/api";
 import { cleanHandleInput, validateHandle } from "../lib/handles";
 import { Logo } from "../components/icons";
-import { ProfilePhone } from "../components/profile";
-import { DEFAULT_LINKS, DEFAULT_PROFILE } from "../data/sample";
+import { AuthMascots, type MascotMood } from "../components/AuthMascots";
 import { Button, Field, Input } from "../components/ui";
 
 function getInitialHandle() {
@@ -36,15 +35,38 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
   const [error, setError] = useState(getInitialError);
   const [info, setInfo] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeField, setActiveField] = useState<"none" | "username" | "name" | "email" | "code" | "password">("none");
 
-  const previewProfile = useMemo(
-    () => ({
-      ...DEFAULT_PROFILE,
-      name: name.trim() || (username ? `@${username}` : DEFAULT_PROFILE.name),
-      username: username || DEFAULT_PROFILE.username,
-    }),
-    [name, username],
-  );
+  // Warm up Dashboard chunk in the background while user is logging in so post-login is instant
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      import("./dashboard/Dashboard").catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const typedLength =
+    activeField === "username"
+      ? username.length
+      : activeField === "name"
+        ? name.length
+        : activeField === "email"
+          ? email.length
+          : activeField === "code"
+            ? resetCode.length
+            : activeField === "password"
+              ? password.length
+              : 0;
+
+  const mascotMood: MascotMood = error
+    ? "error"
+    : showPass
+      ? "away"
+      : activeField === "password"
+        ? "password"
+        : activeField !== "none"
+          ? "typing"
+          : "idle";
 
   const handleError = mode === "signup" && username ? validateHandle(username) : null;
 
@@ -92,302 +114,306 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
   };
 
   return (
-    <div className="auth-shell min-h-screen bg-paper text-ink grid lg:grid-cols-[1.05fr_0.95fr]">
-      {/* Left: Form Column */}
-      <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
-        <div className="flex items-center justify-between">
-          <button onClick={() => navigate("/")} aria-label="Shob Link home" className="cursor-pointer">
-            <Logo />
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/")}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-3 hover:text-ink transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="size-3.5" />
-            Back to home
-          </button>
+    <div
+      className="auth-shell flex min-h-screen flex-col justify-between px-4 py-5 text-ink sm:px-6 sm:py-7"
+      style={{
+        background:
+          "radial-gradient(54vw 48vh at 10% 8%, rgba(143, 240, 224, 0.42), transparent 62%), radial-gradient(52vw 48vh at 92% 10%, rgba(156, 207, 255, 0.42), transparent 62%), radial-gradient(46vw 46vh at 86% 88%, rgba(255, 208, 176, 0.32), transparent 64%), #F3F6FA",
+      }}
+    >
+      {/* Clean top bar */}
+      <div className="mx-auto flex w-full max-w-[920px] items-center justify-between">
+        <button onClick={() => navigate("/")} aria-label="Shob Link home" className="cursor-pointer">
+          <Logo tone="ink" dot="#14B8A6" />
+        </button>
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 px-3.5 py-1.5 text-xs font-medium text-ink-2 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.18)] transition hover:bg-white hover:text-ink cursor-pointer"
+        >
+          <ArrowLeft className="size-3.5" />
+          Back to home
+        </button>
+      </div>
+
+      {/* Centered compact two-column card */}
+      <div className="mx-auto my-5 w-full max-w-[920px] overflow-hidden rounded-[28px] border border-white/90 bg-white shadow-[0_24px_70px_-28px_rgba(15,23,42,0.22)] lg:grid lg:grid-cols-[0.95fr_1.05fr]">
+        {/* Left (Desktop): Clean Character Stage */}
+        <div
+          className="relative hidden flex-col justify-end overflow-hidden border-r border-[#EAEFF6] px-8 pt-10 pb-0 lg:flex"
+          style={{
+            background:
+              "radial-gradient(380px 300px at 20% 15%, rgba(94, 234, 212, 0.2), transparent 70%), radial-gradient(360px 280px at 85% 80%, rgba(249, 168, 212, 0.2), transparent 70%), #EEF2F7",
+          }}
+        >
+          <div className="mb-auto text-center">
+            <p className="text-[13px] font-medium text-ink-3">
+              {mascotMood === "away"
+                ? "We’re not peeking at your password"
+                : mascotMood === "error"
+                  ? "Hmm, double-check those details"
+                  : "Everything you make, in one link"}
+            </p>
+          </div>
+          <div className="mt-6">
+            <AuthMascots mood={mascotMood} typedLength={typedLength} formDirection="right" />
+          </div>
         </div>
 
-        <div className="mx-auto w-full max-w-[420px] py-10">
-          {/* Segmented Mode Switch */}
-          <div className="auth-tabs mb-8 inline-flex rounded-full border border-line bg-white p-1 shadow-soft">
-            {(
-              [
-                { id: "signup", label: "Create account" },
-                { id: "login", label: "Log in" },
-              ] as const
-            ).map((tab) => {
-              const active = mode === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setError("");
-                    setMode(tab.id);
-                  }}
-                  className={`rounded-full px-5 py-2 text-xs font-semibold transition-all cursor-pointer ${
-                    active ? "bg-ink text-white shadow-xs" : "text-ink-3 hover:text-ink"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <h1 className="text-3xl sm:text-[34px] font-semibold tracking-[-0.03em] text-ink leading-tight">
-            {mode === "signup"
-              ? "Claim your Shob Link"
-              : mode === "forgot"
-                ? "Reset your password"
-                : "Welcome back"}
-          </h1>
-          <p className="mt-2 text-sm text-ink-3 leading-relaxed">
-            {mode === "signup"
-              ? "Set up your creator page in seconds and share it everywhere."
-              : mode === "forgot"
-                ? forgotStep === "email"
-                  ? "Enter your account email and we’ll send a 6-digit reset code."
-                  : "Enter the 6-digit code sent to your email and choose a new password."
-                : "Log in to manage your links, appearance, and audience analytics."}
-          </p>
-
-          {/* Compact live handle preview for mobile & tablet */}
-          {mode === "signup" && (
-            <div className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-white px-3.5 py-2.5 lg:hidden">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <img
-                  src={previewProfile.avatar}
-                  alt={previewProfile.name}
-                  className="size-8 rounded-full object-cover shrink-0 ring-1 ring-black/10"
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-ink">{previewProfile.name}</p>
-                  <p className="truncate font-mono text-[11px] text-ink-3">
-                    shoblink.me/{previewProfile.username}
-                  </p>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-full bg-lime px-2.5 py-0.5 text-[10px] font-semibold text-ink">
-                Live
-              </span>
+        {/* Right: Compact Form Panel */}
+        <div className="px-6 py-7 sm:px-9 sm:py-8">
+          <div className="mx-auto w-full max-w-[380px]">
+            {/* Compact Mascots Peek for mobile & tablet */}
+            <div className="mb-5 overflow-hidden rounded-2xl border border-[#E8EDF5] bg-[#EEF2F7] pt-2 lg:hidden">
+              <AuthMascots mood={mascotMood} typedLength={typedLength} compact formDirection="down" />
             </div>
-          )}
 
-          {error && (
-            <div className="mt-5 rounded-xl border border-coral/30 bg-coral-50 px-4 py-3 text-xs font-medium text-coral">
-              {error}
-            </div>
-          )}
-          {info && (
-            <div className="mt-5 rounded-xl border border-mint/30 bg-mint-50 px-4 py-3 text-xs font-medium text-[#0F766E]">
-              {info}
-            </div>
-          )}
-
-          {mode !== "forgot" && (
-            <div className="mt-6">
-              <a
-                href={
-                  mode === "signup" && username && !handleError
-                    ? `/api/auth?action=google-start&handle=${encodeURIComponent(username)}`
-                    : "/api/auth?action=google-start"
-                }
-                className="flex h-12 w-full items-center justify-center gap-2.5 rounded-full border border-[#DCE5F1] bg-white px-5 text-sm font-semibold text-ink shadow-[0_4px_14px_-8px_rgba(16,48,90,0.22)] transition hover:bg-[#F8FAFC] active:scale-[.98]"
-              >
-                <svg className="size-[18px]" viewBox="0 0 24 24" aria-hidden>
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                  />
-                </svg>
-                Continue with Google
-              </a>
-              <div className="my-5 flex items-center gap-3">
-                <span className="h-px flex-1 bg-line" />
-                <span className="text-[11px] font-medium text-ink-4 uppercase">or with email</span>
-                <span className="h-px flex-1 bg-line" />
-              </div>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className={mode === "forgot" ? "mt-6 space-y-4" : "space-y-4"}>
-            {mode === "signup" && (
-              <>
-                <Field label="Username">
-                  <Input
-                    prefix="shoblink.me/"
-                    required
-                    placeholder="yourname"
-                    value={username}
-                    onChange={(e) => setUsername(cleanHandleInput(e.target.value))}
-                  />
-                  {handleError && (
-                    <p className="mt-1.5 text-xs font-medium text-coral">{handleError}</p>
-                  )}
-                </Field>
-
-                <Field label="Display Name">
-                  <Input
-                    icon={<User className="size-4" />}
-                    placeholder="Maya Rahman"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </Field>
-              </>
-            )}
-
-            <Field label="Email">
-              <Input
-                icon={<Mail className="size-4" />}
-                type="email"
-                required
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </Field>
-
-            {mode === "forgot" && forgotStep === "code" && (
-              <Field label="6-Digit Reset Code">
-                <Input
-                  icon={<KeyRound className="size-4" />}
-                  inputMode="numeric"
-                  required
-                  maxLength={6}
-                  placeholder="123456"
-                  value={resetCode}
-                  onChange={(e) => setResetCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  className="font-mono tracking-widest"
-                />
-              </Field>
-            )}
-
-            {(mode !== "forgot" || forgotStep === "code") && (
-              <Field
-                label={mode === "forgot" ? "New Password" : "Password"}
-                hint={
-                  mode === "login" ? (
+            {/* Segmented Mode Switch */}
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <div className="auth-tabs inline-flex rounded-full border border-line bg-paper p-0.5">
+                {(
+                  [
+                    { id: "login", label: "Log in" },
+                    { id: "signup", label: "Sign up" },
+                  ] as const
+                ).map((tab) => {
+                  const active = mode === tab.id;
+                  return (
                     <button
+                      key={tab.id}
                       type="button"
                       onClick={() => {
                         setError("");
                         setInfo("");
-                        setForgotStep("email");
-                        setPassword("");
-                        setMode("forgot");
+                        setMode(tab.id);
                       }}
-                      className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
+                      className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                        active ? "bg-ink text-white shadow-xs" : "text-ink-3 hover:text-ink"
+                      }`}
                     >
-                      Forgot password?
+                      {tab.label}
                     </button>
-                  ) : undefined
-                }
-              >
-                <div className="relative">
-                  <Input
-                    icon={<Lock className="size-4" />}
-                    type={showPass ? "text" : "password"}
-                    required
-                    minLength={6}
-                    placeholder="At least 6 characters"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pr-10"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPass((v) => !v)}
-                    aria-label={showPass ? "Hide password" : "Show password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink cursor-pointer"
-                  >
-                    {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              </Field>
+                  );
+                })}
+              </div>
+            </div>
+
+            <h1 className="text-2xl font-semibold tracking-[-0.025em] text-ink leading-tight">
+              {mode === "signup"
+                ? "Create your Shob Link"
+                : mode === "forgot"
+                  ? "Reset your password"
+                  : "Welcome back"}
+            </h1>
+            <p className="mt-1 text-[13px] text-ink-3 leading-relaxed">
+              {mode === "signup"
+                ? "Claim your handle and launch your page in seconds."
+                : mode === "forgot"
+                  ? forgotStep === "email"
+                    ? "Enter your email to get a 6-digit reset code."
+                    : "Enter the 6-digit code and set a new password."
+                  : "Log in to manage your links and analytics."}
+            </p>
+
+            {error && (
+              <div className="mt-3.5 rounded-xl border border-coral/30 bg-coral-50 px-3.5 py-2.5 text-xs font-medium text-coral">
+                {error}
+              </div>
+            )}
+            {info && (
+              <div className="mt-3.5 rounded-xl border border-mint/30 bg-mint-50 px-3.5 py-2.5 text-xs font-medium text-[#0F766E]">
+                {info}
+              </div>
             )}
 
-            <Button type="submit" variant="dark" size="lg" className="w-full mt-2" disabled={loading}>
-              {loading
-                ? "Please wait..."
+            {mode !== "forgot" && (
+              <div className="mt-4">
+                <a
+                  href={
+                    mode === "signup" && username && !handleError
+                      ? `/api/auth?action=google-start&handle=${encodeURIComponent(username)}`
+                      : "/api/auth?action=google-start"
+                  }
+                  className="flex h-10 w-full items-center justify-center gap-2.5 rounded-full border border-[#DCE5F1] bg-white px-4 text-[13px] font-semibold text-ink shadow-[0_2px_10px_-6px_rgba(16,48,90,0.2)] transition hover:bg-[#F8FAFC] active:scale-[.98]"
+                >
+                  <svg className="size-4" viewBox="0 0 24 24" aria-hidden>
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 0 0 0 10.76l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                  Continue with Google
+                </a>
+                <div className="my-3.5 flex items-center gap-3">
+                  <span className="h-px flex-1 bg-line" />
+                  <span className="text-[10.5px] font-medium text-ink-4 uppercase">or with email</span>
+                  <span className="h-px flex-1 bg-line" />
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className={mode === "forgot" ? "mt-4 space-y-3" : "space-y-3"}>
+              {mode === "signup" && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Username">
+                    <Input
+                      prefix="shoblink.me/"
+                      required
+                      placeholder="yourname"
+                      value={username}
+                      onFocus={() => setActiveField("username")}
+                      onBlur={() => setActiveField("none")}
+                      onChange={(e) => setUsername(cleanHandleInput(e.target.value))}
+                      className="h-10"
+                    />
+                    {handleError && (
+                      <p className="mt-1 text-[11px] font-medium text-coral">{handleError}</p>
+                    )}
+                  </Field>
+
+                  <Field label="Display name">
+                    <Input
+                      icon={<User className="size-3.5" />}
+                      placeholder="Your name"
+                      value={name}
+                      onFocus={() => setActiveField("name")}
+                      onBlur={() => setActiveField("none")}
+                      onChange={(e) => setName(e.target.value)}
+                      className="h-10"
+                    />
+                  </Field>
+                </div>
+              )}
+
+              <Field label="Email">
+                <Input
+                  icon={<Mail className="size-3.5" />}
+                  type="email"
+                  required
+                  placeholder="you@example.com"
+                  value={email}
+                  onFocus={() => setActiveField("email")}
+                  onBlur={() => setActiveField("none")}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-10"
+                />
+              </Field>
+
+              {mode === "forgot" && forgotStep === "code" && (
+                <Field label="6-Digit Reset Code">
+                  <Input
+                    icon={<KeyRound className="size-3.5" />}
+                    inputMode="numeric"
+                    required
+                    maxLength={6}
+                    placeholder="123456"
+                    value={resetCode}
+                    onFocus={() => setActiveField("code")}
+                    onBlur={() => setActiveField("none")}
+                    onChange={(e) => setResetCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="h-10 font-mono tracking-widest"
+                  />
+                </Field>
+              )}
+
+              {(mode !== "forgot" || forgotStep === "code") && (
+                <Field
+                  label={mode === "forgot" ? "New Password" : "Password"}
+                  hint={
+                    mode === "login" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setError("");
+                          setInfo("");
+                          setForgotStep("email");
+                          setPassword("");
+                          setMode("forgot");
+                        }}
+                        className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
+                      >
+                        Forgot password?
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  <div className="relative">
+                    <Input
+                      icon={<Lock className="size-3.5" />}
+                      type={showPass ? "text" : "password"}
+                      required
+                      minLength={6}
+                      placeholder="At least 6 characters"
+                      value={password}
+                      onFocus={() => setActiveField("password")}
+                      onBlur={() => setActiveField("none")}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-10 pr-10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPass((v) => !v)}
+                      aria-label={showPass ? "Hide password" : "Show password"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-3 hover:text-ink cursor-pointer"
+                    >
+                      {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </Field>
+              )}
+
+              <Button type="submit" variant="dark" size="md" className="mt-1 h-11 w-full" disabled={loading}>
+                {loading
+                  ? "Please wait..."
+                  : mode === "signup"
+                    ? "Create free account"
+                    : mode === "forgot"
+                      ? forgotStep === "email"
+                        ? "Send 6-digit code"
+                        : "Reset password"
+                      : "Log in"}
+                {!loading && <ArrowRight className="size-4" />}
+              </Button>
+            </form>
+
+            <p className="mt-4 text-center text-xs text-ink-3">
+              {mode === "forgot"
+                ? "Remembered your password?"
                 : mode === "signup"
-                  ? "Create free account"
-                  : mode === "forgot"
-                    ? forgotStep === "email"
-                      ? "Send 6-digit code"
-                      : "Reset password"
-                    : "Log in"}
-              {!loading && <ArrowRight className="size-4" />}
-            </Button>
-          </form>
-
-          <p className="mt-6 text-center text-xs text-ink-3">
-            {mode === "forgot"
-              ? "Remembered your password?"
-              : mode === "signup"
-                ? "Already have an account?"
-                : "Don’t have a page yet?"}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setError("");
-                setInfo("");
-                setForgotStep("email");
-                setMode(mode === "login" ? "signup" : "login");
-              }}
-              className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
-            >
-              {mode === "login" ? "Claim your link" : "Log in"}
-            </button>
-          </p>
-        </div>
-
-        <div className="text-xs text-ink-4">
-          © {new Date().getFullYear()} Shob Link
+                  ? "Already have an account?"
+                  : "Don’t have a page yet?"}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setError("");
+                  setInfo("");
+                  setForgotStep("email");
+                  setMode(mode === "login" ? "signup" : "login");
+                }}
+                className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
+              >
+                {mode === "login" ? "Sign up free" : "Log in"}
+              </button>
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Right: Visual Showcase Column */}
-      <div className="relative hidden lg:flex flex-col items-center justify-center overflow-hidden bg-ink p-12 text-white">
-        {/* Soft Aurora Glows matching Home.tsx */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -top-24 -left-24 size-[420px] rounded-full bg-brand-500/35 blur-[110px]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 -right-24 size-[380px] rounded-full bg-mint/25 blur-[110px]"
-        />
-
-        <div className="relative z-10 flex flex-col items-center">
-          <div className="mb-6 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 font-mono text-xs text-white/85 backdrop-blur-md">
-            shoblink.me/{previewProfile.username}
-          </div>
-
-          <div className="scale-[0.92] drop-shadow-[0_35px_65px_rgba(0,0,0,0.55)]">
-            <ProfilePhone
-              profile={previewProfile}
-              links={DEFAULT_LINKS.slice(0, 4)}
-              showBranding
-              width={300}
-            />
-          </div>
-        </div>
+      {/* Subtle footer */}
+      <div className="mx-auto w-full max-w-[920px] text-center text-xs text-ink-4">
+        © {new Date().getFullYear()} Shob Link
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { AlertTriangle, BadgeCheck, Globe, Mail } from "lucide-react";
+import { AlertTriangle, BadgeCheck, KeyRound, Mail } from "lucide-react";
 import { navigate, useApp } from "../../store";
+import { api } from "../../lib/api";
 import { validateHandle } from "../../lib/handles";
 import {
   Button,
@@ -23,12 +24,18 @@ export default function Settings() {
     showBranding,
     setShowBranding,
     isPro,
+    logout,
     toast,
   } = useApp();
-  const [domain, setDomain] = useState("");
   const [saving, setSaving] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState<string | null>(null);
   const [notif, setNotif] = useState({ weekly: true, subs: true, sales: true, tips: false });
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteText, setDeleteText] = useState("");
+  const [deletingAccount, setDeletingAccount] = useState(false);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -38,8 +45,8 @@ export default function Settings() {
           <ul className="sticky top-20 space-y-0.5">
             {[
               "Account",
+              "Security",
               "Branding",
-              "Custom domain",
               "Notifications",
               "Danger zone",
             ].map((s) => (
@@ -110,6 +117,72 @@ export default function Settings() {
           </Card>
 
           <Card className="p-5 sm:p-6">
+            <div id="Security" className="scroll-mt-24" />
+            <CardHeader
+              title="Security"
+              subtitle="Update your account password"
+              icon={
+                <span className="grid size-10 place-items-center rounded-xl bg-paper text-ink">
+                  <KeyRound className="size-[18px]" />
+                </span>
+              }
+            />
+            <form
+              className="mt-5 grid gap-4 sm:grid-cols-2"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setPwError(null);
+                if (!currentPassword || !newPassword) {
+                  setPwError("Enter both your current and new password.");
+                  return;
+                }
+                if (newPassword.length < 6) {
+                  setPwError("New password must be at least 6 characters.");
+                  return;
+                }
+                setPwSaving(true);
+                try {
+                  await api.changePassword({ currentPassword, newPassword });
+                  setCurrentPassword("");
+                  setNewPassword("");
+                  toast("Password updated successfully");
+                } catch (err) {
+                  setPwError(err instanceof Error ? err.message : "Could not update password");
+                } finally {
+                  setPwSaving(false);
+                }
+              }}
+            >
+              <Field label="Current password">
+                <Input
+                  type="password"
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                />
+              </Field>
+              <Field label="New password">
+                <Input
+                  type="password"
+                  placeholder="At least 6 characters"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </Field>
+              {pwError && (
+                <p className="text-xs font-medium text-coral sm:col-span-2">{pwError}</p>
+              )}
+              <div className="flex justify-end sm:col-span-2">
+                <Button type="submit" disabled={pwSaving}>
+                  {pwSaving ? "Updating..." : "Update password"}
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          <Card className="p-5 sm:p-6">
             <div id="Branding" className="scroll-mt-24" />
             <CardHeader
               title="Branding"
@@ -137,32 +210,6 @@ export default function Settings() {
                 }}
                 label="Show Shob Link branding"
               />
-            </div>
-          </Card>
-
-          <Card className="p-5 sm:p-6">
-            <div id="Custom domain" className="scroll-mt-24" />
-            <CardHeader
-              title="Custom domain"
-              subtitle="Use your own domain like links.yourname.com"
-            />
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
-              <Input
-                icon={<Globe className="size-4" />}
-                placeholder="links.yourname.com"
-                value={domain}
-                onChange={(e) => setDomain(e.target.value)}
-                className="flex-1"
-              />
-              <Button
-                variant="primary"
-                onClick={() => {
-                  if (!domain.trim()) return toast("Enter a domain first");
-                  toast(`${domain} connected — DNS verification pending`);
-                }}
-              >
-                Connect domain
-              </Button>
             </div>
           </Card>
 
@@ -218,30 +265,62 @@ export default function Settings() {
 
         <Modal
           open={confirmDelete}
-          onClose={() => setConfirmDelete(false)}
+          onClose={() => {
+            if (!deletingAccount) {
+              setConfirmDelete(false);
+              setDeleteText("");
+            }
+          }}
           title="Delete your account?"
           width="max-w-md"
           footer={
             <>
-              <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
+              <Button
+                variant="ghost"
+                disabled={deletingAccount}
+                onClick={() => {
+                  setConfirmDelete(false);
+                  setDeleteText("");
+                }}
+              >
                 Keep my account
               </Button>
               <Button
                 variant="coral"
-                onClick={() => {
-                  setConfirmDelete(false);
-                  toast("Contact support to permanently delete your account");
+                disabled={deletingAccount || deleteText.trim().toUpperCase() !== "DELETE"}
+                onClick={async () => {
+                  setDeletingAccount(true);
+                  try {
+                    await api.deleteAccount("DELETE");
+                    await logout();
+                    setConfirmDelete(false);
+                    toast("Your account has been permanently deleted");
+                    navigate("/");
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : "Could not delete account");
+                  } finally {
+                    setDeletingAccount(false);
+                  }
                 }}
               >
-                Confirm
+                {deletingAccount ? "Deleting..." : "Delete permanently"}
               </Button>
             </>
           }
         >
           <p className="text-sm text-ink-2">
-            Your page shoblink.me/{profile.username}, links and analytics will be permanently
-            removed.
+            Your page <span className="font-semibold text-ink">shoblink.me/{profile.username}</span>,
+            all links, subscribers, and analytics will be permanently deleted. This cannot be undone.
           </p>
+          <div className="mt-4">
+            <Field label='Type "DELETE" to confirm'>
+              <Input
+                placeholder="DELETE"
+                value={deleteText}
+                onChange={(e) => setDeleteText(e.target.value)}
+              />
+            </Field>
+          </div>
         </Modal>
       </div>
     </div>

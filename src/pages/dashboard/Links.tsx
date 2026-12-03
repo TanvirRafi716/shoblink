@@ -4,10 +4,12 @@ import {
   ArrowUp,
   CalendarClock,
   Crown,
+  Download,
   Eye,
   GripVertical,
   Image as ImageIcon,
   Lock,
+  Mail,
   Pencil,
   Plus,
   ShoppingBag,
@@ -18,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { navigate, useApp } from "../../store";
+import { api } from "../../lib/api";
 import { compressImageFile } from "../../lib/image";
 import type { LinkItem, Platform } from "../../types";
 import { PLATFORMS, PlatformIcon } from "../../components/icons";
@@ -90,12 +93,46 @@ export default function Links() {
   const [prodPrice, setProdPrice] = useState("");
   const [prodImg, setProdImg] = useState("");
   const [prodUrl, setProdUrl] = useState("");
+  const [uploadingFeed, setUploadingFeed] = useState(false);
+  const [uploadingProd, setUploadingProd] = useState(false);
+  const feedFileRef = useRef<HTMLInputElement>(null);
+  const prodFileRef = useRef<HTMLInputElement>(null);
+  const [emailTitle, setEmailTitle] = useState(profile.emailBlock?.title ?? "Join my newsletter");
+  const [emailSubtitle, setEmailSubtitle] = useState(
+    profile.emailBlock?.subtitle ?? "Get updates straight to your inbox.",
+  );
+  const [subscribers, setSubscribers] = useState<Array<{ id: string; email: string; subscribedAt: string }>>([]);
+  const [loadingSubs, setLoadingSubs] = useState(false);
   const [mobilePreview, setMobilePreview] = useState(false);
 
   useEffect(() => {
     setVideoUrl(profile.featuredVideo?.url ?? "");
     setVideoTitle(profile.featuredVideo?.title ?? "");
   }, [profile.featuredVideo]);
+
+  useEffect(() => {
+    if (profile.emailBlock) {
+      setEmailTitle(profile.emailBlock.title || "Join my newsletter");
+      setEmailSubtitle(profile.emailBlock.subtitle || "Get updates straight to your inbox.");
+    }
+  }, [profile.emailBlock]);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingSubs(true);
+    api
+      .getSubscribers()
+      .then((res) => {
+        if (active) setSubscribers(res.subscribers);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingSubs(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const feedGallery = profile.feedGallery ?? [];
   const products = profile.products ?? [];
@@ -346,12 +383,54 @@ export default function Links() {
               }
             />
             <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+              <input
+                ref={feedFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (!file) return;
+                  if (!isPro) {
+                    toast("From my feed requires Pro — redeem a coupon to unlock");
+                    navigate("/dashboard/upgrade");
+                    return;
+                  }
+                  if (feedGallery.length >= 9) return toast("Maximum 9 feed photos allowed");
+                  setUploadingFeed(true);
+                  try {
+                    const dataUrl = await compressImageFile(file, 800, 0.8);
+                    updateProfile({ feedGallery: [...feedGallery, dataUrl] });
+                    toast("Photo uploaded to feed");
+                  } catch (err) {
+                    toast(err instanceof Error ? err.message : "Could not upload photo");
+                  } finally {
+                    setUploadingFeed(false);
+                  }
+                }}
+              />
               <Input
-                placeholder="Paste image URL (https://...)"
+                placeholder="Paste image URL (https://...) or upload"
                 value={feedInput}
                 onChange={(e) => setFeedInput(e.target.value)}
                 className="flex-1"
               />
+              <Button
+                size="md"
+                variant="secondary"
+                disabled={uploadingFeed}
+                onClick={() => {
+                  if (!isPro) {
+                    toast("From my feed requires Pro — redeem a coupon to unlock");
+                    navigate("/dashboard/upgrade");
+                    return;
+                  }
+                  feedFileRef.current?.click();
+                }}
+              >
+                <Upload className="size-4" /> {uploadingFeed ? "Uploading..." : "Upload"}
+              </Button>
               <Button
                 size="md"
                 variant="dark"
@@ -362,14 +441,14 @@ export default function Links() {
                     return;
                   }
                   const clean = feedInput.trim();
-                  if (!clean) return toast("Paste an image URL first");
+                  if (!clean) return toast("Paste an image URL or upload a photo");
                   if (feedGallery.length >= 9) return toast("Maximum 9 feed photos allowed");
                   updateProfile({ feedGallery: [...feedGallery, clean] });
                   setFeedInput("");
                   toast("Photo added to feed");
                 }}
               >
-                {!isPro ? <Lock className="size-4" /> : <Plus className="size-4" />} Add photo
+                {!isPro ? <Lock className="size-4" /> : <Plus className="size-4" />} Add URL
               </Button>
             </div>
             {feedGallery.length > 0 && (
@@ -424,12 +503,50 @@ export default function Links() {
                   onChange={(e) => setProdPrice(e.target.value)}
                 />
               </Field>
-              <Field label="Product image URL">
-                <Input
-                  placeholder="https://..."
-                  value={prodImg}
-                  onChange={(e) => setProdImg(e.target.value)}
-                />
+              <Field label="Product image">
+                <div className="flex gap-2">
+                  <input
+                    ref={prodFileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!file) return;
+                      setUploadingProd(true);
+                      try {
+                        const dataUrl = await compressImageFile(file, 600, 0.82);
+                        setProdImg(dataUrl);
+                        toast("Product photo ready");
+                      } catch (err) {
+                        toast(err instanceof Error ? err.message : "Could not process image");
+                      } finally {
+                        setUploadingProd(false);
+                      }
+                    }}
+                  />
+                  <Input
+                    placeholder="https://... or upload"
+                    value={prodImg.startsWith("data:") ? "Uploaded photo ready" : prodImg}
+                    readOnly={prodImg.startsWith("data:")}
+                    onChange={(e) => setProdImg(e.target.value)}
+                    className="flex-1"
+                  />
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={uploadingProd}
+                    onClick={() => prodFileRef.current?.click()}
+                  >
+                    <Upload className="size-4" /> {uploadingProd ? "..." : "Upload"}
+                  </Button>
+                  {prodImg.startsWith("data:") && (
+                    <IconButton label="Clear uploaded photo" onClick={() => setProdImg("")}>
+                      <X className="size-4 text-ink-3" />
+                    </IconButton>
+                  )}
+                </div>
               </Field>
               <Field label="Buy / Checkout link">
                 <Input
@@ -500,6 +617,146 @@ export default function Links() {
                       }}
                     >
                       <Trash2 className="size-4 text-coral" />
+                    </IconButton>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          {/* Email Subscriber Collector Block */}
+          <Card className="p-5 sm:p-6">
+            <CardHeader
+              title="Email sign-up"
+              subtitle="Collect newsletter subscribers directly on your public page"
+              icon={
+                <span className="grid size-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <Mail className="size-4" />
+                </span>
+              }
+              action={
+                <Toggle
+                  checked={Boolean(profile.emailBlock?.enabled)}
+                  onChange={(checked) => {
+                    if (!isPro && checked) {
+                      toast("Email collector requires Pro — redeem a coupon to unlock");
+                      navigate("/dashboard/upgrade");
+                      return;
+                    }
+                    updateProfile({
+                      emailBlock: checked
+                        ? {
+                            enabled: true,
+                            title: emailTitle.trim() || "Join my newsletter",
+                            subtitle: emailSubtitle.trim() || "Get updates straight to your inbox.",
+                          }
+                        : null,
+                    });
+                    toast(checked ? "Email sign-up enabled" : "Email sign-up hidden");
+                  }}
+                  label="Enable email sign-up block"
+                />
+              }
+            />
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Field label="Heading">
+                <Input
+                  placeholder="Join my newsletter"
+                  value={emailTitle}
+                  onChange={(e) => setEmailTitle(e.target.value)}
+                />
+              </Field>
+              <Field label="Subtitle">
+                <Input
+                  placeholder="Get updates straight to your inbox."
+                  value={emailSubtitle}
+                  onChange={(e) => setEmailSubtitle(e.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs text-ink-3">
+                {loadingSubs
+                  ? "Loading subscribers..."
+                  : `${subscribers.length} subscriber${subscribers.length === 1 ? "" : "s"} collected`}
+              </span>
+              <div className="flex items-center gap-2">
+                {subscribers.length > 0 && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      const csv = [
+                        "email,subscribed_at",
+                        ...subscribers.map(
+                          (s) => `"${s.email.replace(/"/g, '""')}","${s.subscribedAt}"`,
+                        ),
+                      ].join("\n");
+                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = `shoblink-${profile.username || "subscribers"}.csv`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      toast("Subscribers exported as CSV");
+                    }}
+                  >
+                    <Download className="size-3.5" /> Export CSV
+                  </Button>
+                )}
+                <Button
+                  size="sm"
+                  variant="dark"
+                  onClick={() => {
+                    if (!isPro) {
+                      toast("Email collector requires Pro — redeem a coupon to unlock");
+                      navigate("/dashboard/upgrade");
+                      return;
+                    }
+                    updateProfile({
+                      emailBlock: {
+                        enabled: true,
+                        title: emailTitle.trim() || "Join my newsletter",
+                        subtitle: emailSubtitle.trim() || "Get updates straight to your inbox.",
+                      },
+                    });
+                    toast("Email sign-up block saved");
+                  }}
+                >
+                  {!isPro && <Lock className="size-3.5" />} Save block
+                </Button>
+              </div>
+            </div>
+
+            {subscribers.length > 0 && (
+              <ul className="mt-4 max-h-52 divide-y divide-line overflow-y-auto rounded-2xl border border-line">
+                {subscribers.map((sub) => (
+                  <li key={sub.id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-ink">{sub.email}</p>
+                      <p className="text-[11px] text-ink-3">
+                        {new Date(sub.subscribedAt).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </p>
+                    </div>
+                    <IconButton
+                      label="Remove subscriber"
+                      onClick={async () => {
+                        try {
+                          await api.deleteSubscriber(sub.id);
+                          setSubscribers((prev) => prev.filter((s) => s.id !== sub.id));
+                          toast("Subscriber removed");
+                        } catch {
+                          toast("Could not remove subscriber");
+                        }
+                      }}
+                    >
+                      <Trash2 className="size-3.5 text-coral" />
                     </IconButton>
                   </li>
                 ))}
