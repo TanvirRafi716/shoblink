@@ -34,7 +34,7 @@
 ### Public Creator Profile (`shoblink.me/username`)
 ![Public Creator Profile](./docs/screenshots/public-profile.png)
 
-### Sign Up & Login with Live Phone Preview
+### Sign Up & Login with Interactive Mascots
 ![Authentication Page](./docs/screenshots/auth-page.png)
 
 ### About Page
@@ -71,7 +71,7 @@
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | React 19, TypeScript 5.7, Vite 8, Tailwind CSS v4, Lucide React, Recharts |
+| **Frontend** | React 19, TypeScript 5.7, Vite 8, Tailwind CSS v4, Lucide React, Pure SVG Charts |
 | **Backend** | Node.js Vercel Serverless Functions (`api/*.ts`), `@vercel/node` |
 | **Database** | Neon Serverless PostgreSQL (`@neondatabase/serverless`) |
 | **Security** | Node.js `crypto` (`scrypt`, `HMAC-SHA256`, `timingSafeEqual`), CSP & HSTS headers |
