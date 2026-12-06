@@ -542,7 +542,7 @@ export default function Dashboard({ section }: { section: string }) {
               </button>
               <div className="flex min-w-0 items-center gap-2.5">
                 <h1 className="truncate text-[21px] font-bold tracking-[-0.03em] text-[#0A1424] sm:text-[24px]">
-                  {meta.id === "overview" ? `Hi ${first}` : meta.title}
+                  Hi {first}
                 </h1>
                 {isPro && (
                   <span className="inline-flex items-center rounded-full border border-[#99F6E4] bg-[#E6FAF5] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0F766E] uppercase">
