@@ -38,11 +38,11 @@ export default function Settings() {
   const [deletingAccount, setDeletingAccount] = useState(false);
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader title="Settings" sub="Account and preferences." />
-      <div className="grid gap-8 lg:grid-cols-[200px_minmax(0,1fr)]">
+    <div className="w-full">
+      <PageHeader title="Settings" sub="Account, security and preferences." />
+      <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav className="hidden lg:block">
-          <ul className="sticky top-20 space-y-0.5">
+          <ul className="sticky top-6 space-y-1">
             {[
               "Account",
               "Security",
@@ -57,7 +57,7 @@ export default function Settings() {
                       .getElementById(s)
                       ?.scrollIntoView({ behavior: "smooth", block: "start" })
                   }
-                  className="w-full rounded-lg px-3 py-1.5 text-left text-[13.5px] text-ink-3 transition hover:bg-black/[.04] hover:text-ink"
+                  className="w-full rounded-xl px-3.5 py-2 text-left text-[13.5px] font-medium text-ink-3 transition hover:bg-white/80 hover:text-ink cursor-pointer"
                 >
                   {s}
                 </button>
