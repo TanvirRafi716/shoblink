@@ -529,10 +529,10 @@ export default function Dashboard({ section }: { section: string }) {
       {/* Main airy Pulso canvas */}
       <div className="dash-canvas relative min-h-[100dvh] overflow-x-clip border border-white/80 bg-white/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_18px_45px_-26px_rgba(16,48,90,0.16)] lg:min-h-[calc(100vh-28px)] lg:rounded-[28px]">
         {/* Seamless Pulso top bar (scrolls cleanly with page, never overlaps cards) */}
-        <header className="dash-header relative z-20 px-4 pt-4 pb-2 sm:px-7 lg:px-8">
+        <header className="dash-header pointer-events-none relative z-20 px-4 pt-4 pb-2 sm:px-7 lg:px-8">
           <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-3">
-            {/* Left: Mobile menu + Clean greeting / title */}
-            <div className="flex min-w-0 items-center gap-3">
+            {/* Left: Mobile menu + Clean greeting on Overview only */}
+            <div className="pointer-events-auto flex min-w-0 items-center gap-3">
               <button
                 aria-label="Open menu"
                 onClick={() => setDrawer(true)}
@@ -555,7 +555,7 @@ export default function Dashboard({ section }: { section: string }) {
             </div>
 
             {/* Right: Sleek floating pill action bar */}
-            <div className="flex items-center gap-1 rounded-full border border-white/95 bg-white/88 p-1 shadow-[inset_0_1px_0_#fff,0_10px_28px_-14px_rgba(16,48,90,0.28)]">
+            <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-white/95 bg-white/88 p-1 shadow-[inset_0_1px_0_#fff,0_10px_28px_-14px_rgba(16,48,90,0.28)]">
               <button
                 type="button"
                 onClick={() => navigate("/dashboard/links?add=1")}
@@ -576,7 +576,12 @@ export default function Dashboard({ section }: { section: string }) {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1360px] px-4 pt-4 pb-28 sm:px-7 lg:px-8 lg:pb-12">
+        <main
+          className={cx(
+            "mx-auto max-w-[1360px] px-4 pb-28 sm:px-7 lg:px-8 lg:pb-12",
+            meta.id === "overview" ? "pt-4" : "pt-1 lg:-mt-12 lg:pt-0",
+          )}
+        >
           <div key={meta.id} className="dash-view-in">
             {content}
           </div>
