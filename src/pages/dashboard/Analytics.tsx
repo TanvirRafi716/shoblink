@@ -8,7 +8,7 @@ import { PLATFORMS, PlatformIcon } from "../../components/icons";
 import { KpiStrip, seriesValue, type StatItem } from "./Overview";
 import { PageHeader } from "./Dashboard";
 
-const SOURCE_COLORS = ["#7257F5", "#FF7B73", "#477BFF", "#1FB985", "#FFC23D"];
+const SOURCE_COLORS = ["#0F766E", "#2563EB", "#EA580C", "#14B8A6", "#38BDF8"];
 
 export default function Analytics() {
   const { links, toast } = useApp();
@@ -75,19 +75,19 @@ export default function Analytics() {
   const maxClicks = Math.max(1, ...top.map((t) => t.clicks));
 
   const stats: StatItem[] = [
-    { key: "views", label: "Page views", value: totalViews.toLocaleString(), delta: `${range}d`, icon: Eye, color: "#7257F5", tint: "" },
-    { key: "clicks", label: "Total clicks", value: totalClicks.toLocaleString(), delta: "All time", icon: MousePointerClick, color: "#FF7B73", tint: "" },
-    { key: "visitors", label: "Active links", value: links.filter((l) => l.enabled).length.toLocaleString(), delta: `${links.length} total`, icon: Users, color: "#477BFF", tint: "" },
-    { key: "ctr", label: "Click-through rate", value: `${ctr}%`, delta: `${range}d`, icon: Percent, color: "#1FB985", tint: "" },
+    { key: "views", label: "Page views", value: totalViews.toLocaleString(), delta: `${range}d`, icon: Eye, color: "#0F766E", tint: "" },
+    { key: "clicks", label: "Total clicks", value: totalClicks.toLocaleString(), delta: "All time", icon: MousePointerClick, color: "#2563EB", tint: "" },
+    { key: "visitors", label: "Active links", value: links.filter((l) => l.enabled).length.toLocaleString(), delta: `${links.length} total`, icon: Users, color: "#EA580C", tint: "" },
+    { key: "ctr", label: "Click-through rate", value: `${ctr}%`, delta: `${range}d`, icon: Percent, color: "#14B8A6", tint: "" },
   ];
 
   // Real device percentages
   const deviceMap = new Map((analytics?.devices ?? []).map((d) => [d.device, d.cnt]));
   const totalDev = Array.from(deviceMap.values()).reduce((a, b) => a + b, 0);
   const devices = [
-    { name: "Mobile", color: "#7257F5", value: totalDev ? Math.round(((deviceMap.get("Mobile") ?? 0) / totalDev) * 100) : 0 },
-    { name: "Desktop", color: "#477BFF", value: totalDev ? Math.round(((deviceMap.get("Desktop") ?? 0) / totalDev) * 100) : 0 },
-    { name: "Tablet", color: "#1FB985", value: totalDev ? Math.round(((deviceMap.get("Tablet") ?? 0) / totalDev) * 100) : 0 },
+    { name: "Mobile", color: "#0F766E", value: totalDev ? Math.round(((deviceMap.get("Mobile") ?? 0) / totalDev) * 100) : 0 },
+    { name: "Desktop", color: "#2563EB", value: totalDev ? Math.round(((deviceMap.get("Desktop") ?? 0) / totalDev) * 100) : 0 },
+    { name: "Tablet", color: "#EA580C", value: totalDev ? Math.round(((deviceMap.get("Tablet") ?? 0) / totalDev) * 100) : 0 },
   ];
 
   // Real traffic sources

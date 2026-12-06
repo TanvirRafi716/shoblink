@@ -465,7 +465,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <div
       className={cx(
-        "dash-card rounded-[26px] border border-white/95 bg-white/92 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_2px_6px_-2px_rgba(16,48,90,0.06),0_14px_34px_-22px_rgba(16,48,90,0.2)] [contain:layout_style]",
+        "dash-card rounded-[24px] border border-white/95 bg-white/94 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_2px_6px_-2px_rgba(16,48,90,0.06),0_14px_34px_-22px_rgba(16,48,90,0.18)] [contain:layout_style]",
         className,
       )}
     >

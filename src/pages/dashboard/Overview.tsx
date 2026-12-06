@@ -147,32 +147,30 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
   mode: "both" | "views" | "clicks";
 }) {
   const [hovered, setHovered] = useState<number | null>(null);
-  const maxPills = 7;
+  const maxPills = 6;
 
   const totals = days.map((d) =>
     mode === "views" ? d.views : mode === "clicks" ? d.clicks : d.views + d.clicks,
   );
   const maxTotal = Math.max(1, ...totals);
-  const maxSingle = Math.max(
-    1,
-    ...days.flatMap((d) => [d.views, d.clicks]),
-  );
+  const maxSingle = Math.max(1, ...days.flatMap((d) => [d.views, d.clicks]));
 
-  // SVG coordinate space for the sweeping dual curves
+  // Exact geometry: container is 228px tall; capsules grow up to 6*26 = 156px from bottom (y=222 -> y=66),
+  // leaving clean headroom above for the dark value badges so curves NEVER cross a badge!
   const vw = 700;
-  const vh = 240;
+  const vh = 228;
   const colW = vw / Math.max(1, days.length);
-  const topY = 38;
-  const botY = 216;
+  const topY = 74;
+  const botY = 212;
   const spanY = botY - topY;
 
   const viewPts = days.map((d, i) => ({
     x: colW * i + colW / 2,
-    y: botY - (d.views / maxSingle) * (spanY * 0.78),
+    y: d.views === 0 ? botY : botY - (d.views / maxSingle) * spanY,
   }));
   const clickPts = days.map((d, i) => ({
     x: colW * i + colW / 2,
-    y: botY - (d.clicks / maxSingle) * (spanY * 0.78),
+    y: d.clicks === 0 ? botY : botY - (d.clicks / maxSingle) * spanY,
   }));
 
   const viewPath = smoothLine(viewPts, topY, botY);
@@ -233,8 +231,7 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
       </div>
 
       {/* Stacked Capsules + Sweeping Dual Bezier Curves */}
-      <div className="relative mt-3 h-[240px]">
-        {/* Background interactive stacked capsule columns */}
+      <div className="relative mt-2 h-[228px]">
         <div
           className="relative z-10 grid h-full gap-2"
           style={{ gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` }}
@@ -244,7 +241,7 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
             const filledCount =
               val === 0
                 ? 1
-                : Math.max(1, Math.min(maxPills, Math.round((val / maxTotal) * maxPills)));
+                : Math.max(1, Math.min(maxPills, Math.ceil((val / maxTotal) * maxPills)));
             const isHovered = hovered === colIdx;
             const isPeak = val > 0 && val === maxTotal;
 
@@ -253,21 +250,21 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
                 key={`${d.label}-${colIdx}`}
                 onMouseEnter={() => setHovered(colIdx)}
                 onClick={() => setHovered(colIdx)}
-                className="group flex h-full cursor-pointer flex-col items-center justify-end pb-1"
+                className="group flex h-full cursor-pointer flex-col items-center justify-end pb-1.5"
               >
-                {/* Floating dark value pill sitting directly above the stack (Pulso signature!) */}
-                <span
-                  className={cx(
-                    "mb-2 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition-all duration-150",
-                    isHovered
-                      ? "scale-105 bg-[#0A1424] text-[#5EEAD4] shadow-md"
-                      : val > 0
-                        ? "bg-[#0A1424] text-white"
-                        : "bg-[#EEF2F7] text-ink-4",
-                  )}
-                >
-                  {val}
-                </span>
+                {/* Floating dark value pill cleanly above non-zero stacks (never touches curve) */}
+                {val > 0 && (
+                  <span
+                    className={cx(
+                      "mb-2 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums transition-transform duration-150",
+                      isHovered
+                        ? "scale-105 bg-[#0A1424] text-[#5EEAD4] shadow-md"
+                        : "bg-[#0A1424] text-white",
+                    )}
+                  >
+                    {val}
+                  </span>
+                )}
 
                 {/* Stacked capsule blocks */}
                 <div className="flex w-full max-w-[44px] flex-col-reverse gap-1.5">
@@ -276,9 +273,9 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
                     return (
                       <span
                         key={pillIdx}
-                        style={{ animationDelay: `${colIdx * 45 + pillIdx * 35}ms` }}
+                        style={{ animationDelay: `${colIdx * 40 + pillIdx * 30}ms` }}
                         className={cx(
-                          "pulso-pill block h-[22px] w-full rounded-[9px] border transition-[background-color,border-color,transform] duration-150",
+                          "pulso-pill flex h-[20px] w-full items-center justify-center rounded-[8px] border transition-[background-color,border-color,transform] duration-150",
                           isHovered
                             ? "scale-[1.04] border-[#0D9488] bg-[#2DD4BF]/85 shadow-[0_4px_12px_-4px_rgba(20,184,166,0.55)]"
                             : activeFill && val > 0
@@ -287,7 +284,11 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
                                 ? "border-[#CBD5E1] bg-white/95"
                                 : "border-[#E6ECF4] bg-[#F8FAFC]",
                         )}
-                      />
+                      >
+                        {val === 0 && (
+                          <span className="font-mono text-[10px] font-semibold text-ink-4">0</span>
+                        )}
+                      </span>
                     );
                   })}
                 </div>
@@ -309,7 +310,7 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
               d={viewPath}
               fill="none"
               stroke="#14B8A6"
-              strokeWidth="2.8"
+              strokeWidth="2.6"
               strokeLinecap="round"
               className="pulso-line"
             />
@@ -320,7 +321,7 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
               d={clickPath}
               fill="none"
               stroke="#38BDF8"
-              strokeWidth="2.8"
+              strokeWidth="2.6"
               strokeLinecap="round"
               className="pulso-line"
             />
@@ -331,7 +332,7 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
                 <circle
                   cx={viewPts[hovered].x}
                   cy={viewPts[hovered].y}
-                  r="5.5"
+                  r="5"
                   fill="#14B8A6"
                   stroke="#FFFFFF"
                   strokeWidth="2.5"
@@ -341,7 +342,7 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
                 <circle
                   cx={clickPts[hovered].x}
                   cy={clickPts[hovered].y}
-                  r="5.5"
+                  r="5"
                   fill="#38BDF8"
                   stroke="#FFFFFF"
                   strokeWidth="2.5"
