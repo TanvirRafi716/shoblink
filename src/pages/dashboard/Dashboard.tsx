@@ -540,16 +540,18 @@ export default function Dashboard({ section }: { section: string }) {
               >
                 <Menu className="size-4" />
               </button>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <h1 className="truncate text-[21px] font-bold tracking-[-0.03em] text-[#0A1424] sm:text-[24px]">
-                  Hi {first}
-                </h1>
-                {isPro && (
-                  <span className="inline-flex items-center rounded-full border border-[#99F6E4] bg-[#E6FAF5] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0F766E] uppercase">
-                    Pro
-                  </span>
-                )}
-              </div>
+              {meta.id === "overview" && (
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <h1 className="truncate text-[21px] font-bold tracking-[-0.03em] text-[#0A1424] sm:text-[24px]">
+                    Hi {first}
+                  </h1>
+                  {isPro && (
+                    <span className="inline-flex items-center rounded-full border border-[#99F6E4] bg-[#E6FAF5] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0F766E] uppercase">
+                      Pro
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Right: Sleek floating pill action bar */}
