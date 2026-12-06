@@ -10,8 +10,8 @@
 }
 
 @theme {
-  --font-sans: "Inter Tight", "Geist", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Inter Tight", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Geist", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;
 
@@ -39,9 +39,9 @@
   --color-lavender: #f4f7fb;
   --color-paper: #f4f7fb;
   --color-ink: #0a1424;
-  --color-ink-2: #243044;
-  --color-ink-3: #5b677b;
-  --color-ink-4: #8d99ae;
+  --color-ink-2: #1e293b;
+  --color-ink-3: #475569;
+  --color-ink-4: #7b879a;
   --color-line: #e4eaf2;
   --color-line-2: #edf2f7;
 

@@ -73,6 +73,44 @@ function StatBody({ s, series }: { s: StatItem; series: number[] }) {
   );
 }
 
+const KPI_THEMES: Record<
+  StatItem["key"],
+  { bg: string; border: string; accent: string; c1: string; c2: string; c3: string }
+> = {
+  views: {
+    bg: "linear-gradient(135deg, #F0FDFA 0%, #CCFBF1 58%, #99F6E4 100%)",
+    border: "border-[#99F6E4]/80",
+    accent: "#0F766E",
+    c1: "#5EEAD4",
+    c2: "#2DD4BF",
+    c3: "#0D9488",
+  },
+  clicks: {
+    bg: "linear-gradient(135deg, #F0F9FF 0%, #DBEAFE 58%, #BAE6FD 100%)",
+    border: "border-[#BFDBFE]/85",
+    accent: "#1D4ED8",
+    c1: "#7DD3FC",
+    c2: "#60A5FA",
+    c3: "#2563EB",
+  },
+  visitors: {
+    bg: "linear-gradient(135deg, #FFF7ED 0%, #FFEDD5 58%, #FED7AA 100%)",
+    border: "border-[#FED7AA]/85",
+    accent: "#C2410C",
+    c1: "#FDBA74",
+    c2: "#FB923C",
+    c3: "#EA580C",
+  },
+  ctr: {
+    bg: "linear-gradient(135deg, #EEF2FF 0%, #E0E7FF 58%, #C7D2FE 100%)",
+    border: "border-[#C7D2FE]/85",
+    accent: "#4338CA",
+    c1: "#A5B4FC",
+    c2: "#818CF8",
+    c3: "#4F46E5",
+  },
+};
+
 export const StatCard = memo(function StatCard({
   s,
   series,
@@ -80,9 +118,35 @@ export const StatCard = memo(function StatCard({
   s: StatItem;
   series: number[];
 }) {
+  const t = KPI_THEMES[s.key] ?? KPI_THEMES.views;
+  const hasData = series.some((v) => v > 0);
   return (
-    <div className="dash-card rounded-[26px] border border-white/95 bg-white/92 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_2px_6px_-2px_rgba(16,48,90,0.06),0_14px_34px_-22px_rgba(16,48,90,0.2)] transition-transform duration-150 will-change-transform hover:-translate-y-0.5 [contain:layout_style]">
-      <StatBody s={s} series={series} />
+    <div
+      className={cx(
+        "group relative flex min-h-[118px] flex-col justify-between overflow-hidden rounded-[22px] border px-5 py-4 shadow-[0_6px_22px_-12px_rgba(16,48,90,0.2)] transition-transform duration-200 will-change-transform hover:-translate-y-0.5 [contain:layout_style]",
+        t.border,
+      )}
+      style={{ background: t.bg }}
+    >
+      <CoastalWaveArt c1={t.c1} c2={t.c2} c3={t.c3} />
+      <div className="relative z-10 flex items-center justify-between gap-2">
+        <span className="text-[12.5px] font-semibold" style={{ color: t.accent }}>
+          {s.label}
+        </span>
+        <span className="rounded-full bg-white/80 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-ink-2">
+          {s.delta}
+        </span>
+      </div>
+      <div className="relative z-10 mt-3 flex items-end justify-between gap-3">
+        <p className="text-[30px] leading-none font-bold tracking-[-0.04em] text-[#0A1424] tabular-nums">
+          {s.value}
+        </p>
+        {hasData && (
+          <div className="w-20">
+            <Sparkline values={series} color={t.accent} height={24} />
+          </div>
+        )}
+      </div>
     </div>
   );
 });
@@ -155,13 +219,15 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
   const maxTotal = Math.max(1, ...totals);
   const maxSingle = Math.max(1, ...days.flatMap((d) => [d.views, d.clicks]));
 
-  // Exact geometry: container is 228px tall; capsules grow up to 6*26 = 156px from bottom (y=222 -> y=66),
-  // leaving clean headroom above for the dark value badges so curves NEVER cross a badge!
+  const hasViews = days.some((d) => d.views > 0);
+  const hasClicks = days.some((d) => d.clicks > 0);
+
+  // Exact geometry: SVG curves sit at z-0 BEHIND the capsules & badges so they NEVER slice through text!
   const vw = 700;
   const vh = 228;
   const colW = vw / Math.max(1, days.length);
-  const topY = 74;
-  const botY = 212;
+  const topY = 88;
+  const botY = 208;
   const spanY = botY - topY;
 
   const viewPts = days.map((d, i) => ({
@@ -297,58 +363,34 @@ const PulsoActivityChart = memo(function PulsoActivityChart({
           })}
         </div>
 
-        {/* Sweeping Dual Bezier Trend Lines overlay */}
+        {/* Sweeping Dual Bezier Trend Lines sit cleanly BEHIND capsules/badges (z-0) so text is 100% readable */}
         <svg
           viewBox={`0 0 ${vw} ${vh}`}
           preserveAspectRatio="none"
-          className="pointer-events-none absolute inset-0 z-20 size-full overflow-visible"
+          className="pointer-events-none absolute inset-0 z-0 size-full overflow-visible"
           aria-hidden
         >
-          {(mode === "both" || mode === "views") && (
+          {hasViews && (mode === "both" || mode === "views") && (
             <path
               key={`v-${mode}-${days.length}`}
               d={viewPath}
               fill="none"
               stroke="#14B8A6"
-              strokeWidth="2.6"
+              strokeWidth="2.8"
               strokeLinecap="round"
               className="pulso-line"
             />
           )}
-          {(mode === "both" || mode === "clicks") && (
+          {hasClicks && (mode === "both" || mode === "clicks") && (
             <path
               key={`c-${mode}-${days.length}`}
               d={clickPath}
               fill="none"
               stroke="#38BDF8"
-              strokeWidth="2.6"
+              strokeWidth="2.8"
               strokeLinecap="round"
               className="pulso-line"
             />
-          )}
-          {hovered !== null && (
-            <>
-              {(mode === "both" || mode === "views") && viewPts[hovered] && (
-                <circle
-                  cx={viewPts[hovered].x}
-                  cy={viewPts[hovered].y}
-                  r="5"
-                  fill="#14B8A6"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.5"
-                />
-              )}
-              {(mode === "both" || mode === "clicks") && clickPts[hovered] && (
-                <circle
-                  cx={clickPts[hovered].x}
-                  cy={clickPts[hovered].y}
-                  r="5"
-                  fill="#38BDF8"
-                  stroke="#FFFFFF"
-                  strokeWidth="2.5"
-                />
-              )}
-            </>
           )}
         </svg>
       </div>

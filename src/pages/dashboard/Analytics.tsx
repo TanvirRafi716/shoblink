@@ -149,7 +149,7 @@ export default function Analytics() {
           <div className="mt-5">
             <AreaTrend
               data={data}
-              series={[{ key: "views", color: "#7257F5", name: "Views" }]}
+              series={[{ key: "views", color: "#0F766E", name: "Views" }]}
               height={280}
             />
           </div>
@@ -162,7 +162,7 @@ export default function Analytics() {
               dataKey="clicks"
               name="Clicks"
               height={280}
-              colors={["#FF7B73", "#FF4FA3"]}
+              colors={["#2563EB", "#38BDF8"]}
             />
           </div>
         </Card>

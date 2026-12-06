@@ -21,7 +21,6 @@ function smoothPath(points: { x: number; y: number }[], minY: number, maxY: numb
     const p1 = points[i];
     const p2 = points[i + 1];
     const p3 = points[i + 2 < points.length ? i + 2 : i + 1];
-    // Monotone-safe tangents: flatten slope at local peaks/valleys (e.g. 0) so curve never overshoots
     const m1 = (p1.y - p0.y) * (p2.y - p1.y) <= 0 ? 0 : (p2.y - p0.y) / 6;
     const m2 = (p2.y - p1.y) * (p3.y - p2.y) <= 0 ? 0 : (p3.y - p1.y) / 6;
     const cp1x = p1.x + (p2.x - p1.x) / 3;
@@ -33,7 +32,7 @@ function smoothPath(points: { x: number; y: number }[], minY: number, maxY: numb
   return d;
 }
 
-/** Zero-dependency smooth SVG AreaTrend (replaces ~450 kB Recharts bundle) */
+/** Crisp zero-dependency AreaTrend — HTML labels (never stretched!) + smooth SVG plot */
 export const AreaTrend = memo(function AreaTrend({
   data,
   series,
@@ -48,178 +47,175 @@ export const AreaTrend = memo(function AreaTrend({
   const id = useSafeId();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
-  const vw = 680;
-  const vh = height;
-  const padL = axis ? 42 : 4;
-  const padR = 10;
-  const padT = 14;
-  const padB = axis ? 28 : 6;
-  const plotW = vw - padL - padR;
-  const plotH = Math.max(40, vh - padT - padB);
+  const vw = 600;
+  const vh = 200;
+  const padT = 8;
+  const padB = 6;
+  const plotH = vh - padT - padB;
 
   const maxVal = Math.max(
     1,
     ...data.flatMap((row) => series.map((s) => Number(row[s.key]) || 0)),
   );
   const niceMax = maxVal <= 4 ? Math.ceil(maxVal) : Math.ceil(maxVal / 4) * 4;
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const yTicks = [1, 0.75, 0.5, 0.25, 0];
 
   const xFor = (i: number) =>
-    data.length <= 1 ? padL + plotW / 2 : padL + (i / (data.length - 1)) * plotW;
+    data.length <= 1 ? vw / 2 : (i / (data.length - 1)) * vw;
   const yFor = (v: number) => padT + plotH - (Math.max(0, v) / niceMax) * plotH;
 
-  const labelStep = Math.max(1, Math.ceil(data.length / 7));
+  const xLabels = useMemoLabels(data, 6);
   const activeRow = hoverIdx !== null ? data[hoverIdx] : null;
-  const activeX = hoverIdx !== null ? xFor(hoverIdx) : 0;
+  const activePct = hoverIdx !== null && data.length > 1 ? (hoverIdx / (data.length - 1)) * 100 : 50;
 
   return (
     <div
-      className="relative w-full select-none"
+      className="relative flex w-full flex-col select-none"
       style={{ height }}
       onMouseLeave={() => setHoverIdx(null)}
     >
-      <svg
-        viewBox={`0 0 ${vw} ${vh}`}
-        preserveAspectRatio="none"
-        className="block size-full overflow-visible"
-      >
-        <defs>
-          {series.map((s) => (
-            <linearGradient key={s.key} id={`${id}${s.key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity={0.32} />
-              <stop offset="100%" stopColor={s.color} stopOpacity={0} />
-            </linearGradient>
-          ))}
-        </defs>
-
-        {axis &&
-          ticks.map((t) => {
-            const y = padT + plotH * (1 - t);
-            return (
-              <g key={t}>
-                <line
-                  x1={padL}
-                  x2={vw - padR}
-                  y1={y}
-                  y2={y}
-                  stroke="#EEEBF7"
-                  strokeDasharray="4 4"
-                />
-                <text
-                  x={padL - 8}
-                  y={y + 4}
-                  textAnchor="end"
-                  fill="#8E8BA6"
-                  fontSize="11"
-                  fontWeight="500"
-                >
-                  {fmt(Math.round(niceMax * t))}
-                </text>
-              </g>
-            );
-          })}
-
-        {axis &&
-          data.map((row, i) => {
-            if (i % labelStep !== 0 && i !== data.length - 1) return null;
-            return (
-              <text
-                key={`${row.label}-${i}`}
-                x={xFor(i)}
-                y={vh - 6}
-                textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}
-                fill="#8E8BA6"
-                fontSize="11"
-                fontWeight="500"
-              >
-                {row.label}
-              </text>
-            );
-          })}
-
-        {series.map((s) => {
-          const pts = data.map((row, i) => ({
-            x: xFor(i),
-            y: yFor(Number(row[s.key]) || 0),
-          }));
-          if (!pts.length) return null;
-          const line = smoothPath(pts, padT, padT + plotH);
-          const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
-          return (
-            <g key={s.key}>
-              <path d={area} fill={`url(#${id}${s.key})`} />
-              <path
-                d={line}
-                fill="none"
-                stroke={s.color}
-                strokeWidth="2.4"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </g>
-          );
-        })}
-
-        {hoverIdx !== null && activeRow && (
-          <g pointerEvents="none">
-            <line
-              x1={activeX}
-              x2={activeX}
-              y1={padT}
-              y2={padT + plotH}
-              stroke="#B19FFC"
-              strokeWidth="1.5"
-              strokeDasharray="4 4"
-            />
-            {series.map((s) => (
-              <circle
-                key={s.key}
-                cx={activeX}
-                cy={yFor(Number(activeRow[s.key]) || 0)}
-                r="5"
-                fill={s.color}
-                stroke="#fff"
-                strokeWidth="2.5"
-              />
+      <div className="relative flex min-h-0 flex-1 items-stretch gap-3">
+        {/* Crisp native HTML Y-axis labels */}
+        {axis && (
+          <div className="flex w-9 shrink-0 flex-col justify-between py-1 text-right font-mono text-[11px] font-medium text-ink-3 tabular-nums">
+            {yTicks.map((t) => (
+              <span key={t}>{fmt(Math.round(niceMax * t))}</span>
             ))}
-          </g>
+          </div>
         )}
 
-        {/* Invisible hit columns for crisp 60fps hover */}
-        {data.map((row, i) => {
-          const colW = data.length > 0 ? plotW / data.length : plotW;
-          const x = Math.max(padL, xFor(i) - colW / 2);
-          return (
-            <rect
-              key={`hit-${i}`}
-              x={x}
-              y={padT}
-              width={Math.max(6, colW)}
-              height={plotH}
-              fill="transparent"
-              onMouseEnter={() => setHoverIdx(i)}
-            />
-          );
-        })}
-      </svg>
+        {/* Plot area */}
+        <div className="relative min-w-0 flex-1">
+          <svg
+            viewBox={`0 0 ${vw} ${vh}`}
+            preserveAspectRatio="none"
+            className="block size-full overflow-visible"
+          >
+            <defs>
+              {series.map((s) => (
+                <linearGradient key={s.key} id={`${id}${s.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={s.color} stopOpacity={0.28} />
+                  <stop offset="100%" stopColor={s.color} stopOpacity={0} />
+                </linearGradient>
+              ))}
+            </defs>
 
-      {hoverIdx !== null && activeRow && (
-        <div
-          className="pointer-events-none absolute top-2 z-20 rounded-xl border border-white/10 bg-ink px-3 py-2 text-white shadow-xl"
-          style={{
-            left: `${Math.min(78, Math.max(6, (activeX / vw) * 100))}%`,
-            transform: activeX / vw > 0.65 ? "translateX(-100%)" : "translateX(8px)",
-          }}
-        >
-          <p className="mb-1 text-[11px] font-semibold text-white/60">{activeRow.label}</p>
-          {series.map((s) => (
-            <p key={s.key} className="flex items-center gap-2 text-[12.5px] font-semibold">
-              <span className="size-2 rounded-full" style={{ background: s.color }} />
-              <span className="text-white/75 capitalize">{s.name}</span>
-              <span className="ml-auto pl-3 tabular-nums">
-                {(Number(activeRow[s.key]) || 0).toLocaleString()}
-              </span>
-            </p>
+            {axis &&
+              yTicks.map((t) => {
+                const y = padT + plotH * (1 - t);
+                return (
+                  <line
+                    key={t}
+                    x1={0}
+                    x2={vw}
+                    y1={y}
+                    y2={y}
+                    stroke="#E6ECF4"
+                    strokeDasharray="4 4"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                );
+              })}
+
+            {series.map((s) => {
+              const pts = data.map((row, i) => ({
+                x: xFor(i),
+                y: yFor(Number(row[s.key]) || 0),
+              }));
+              if (!pts.length) return null;
+              const line = smoothPath(pts, padT, padT + plotH);
+              const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`;
+              return (
+                <g key={s.key}>
+                  <path d={area} fill={`url(#${id}${s.key})`} />
+                  <path
+                    d={line}
+                    fill="none"
+                    stroke={s.color}
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </g>
+              );
+            })}
+
+            {hoverIdx !== null && (
+              <line
+                x1={xFor(hoverIdx)}
+                x2={xFor(hoverIdx)}
+                y1={padT}
+                y2={padT + plotH}
+                stroke="#94A3B8"
+                strokeWidth="1.2"
+                strokeDasharray="4 4"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+
+            {/* Hit columns */}
+            {data.map((_, i) => {
+              const colW = data.length > 0 ? vw / data.length : vw;
+              const x = Math.max(0, xFor(i) - colW / 2);
+              return (
+                <rect
+                  key={`hit-${i}`}
+                  x={x}
+                  y={0}
+                  width={Math.max(6, colW)}
+                  height={vh}
+                  fill="transparent"
+                  onMouseEnter={() => setHoverIdx(i)}
+                />
+              );
+            })}
+          </svg>
+
+          {/* Crisp non-stretched hover dot */}
+          {hoverIdx !== null &&
+            activeRow &&
+            series.map((s) => {
+              const val = Number(activeRow[s.key]) || 0;
+              const topPct = ((yFor(val) / vh) * 100).toFixed(2);
+              return (
+                <span
+                  key={`dot-${s.key}`}
+                  className="pointer-events-none absolute size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-sm"
+                  style={{ left: `${activePct}%`, top: `${topPct}%`, background: s.color }}
+                />
+              );
+            })}
+
+          {hoverIdx !== null && activeRow && (
+            <div
+              className="pointer-events-none absolute top-1 z-20 rounded-xl border border-white/10 bg-[#0A1424] px-3 py-2 text-white shadow-xl"
+              style={{
+                left: `clamp(4px, calc(${activePct}% - 68px), calc(100% - 148px))`,
+              }}
+            >
+              <p className="mb-1 text-[11px] font-semibold text-white/60">{activeRow.label}</p>
+              {series.map((s) => (
+                <p key={s.key} className="flex items-center gap-2 text-[12.5px] font-semibold">
+                  <span className="size-2 rounded-full" style={{ background: s.color }} />
+                  <span className="text-white/75 capitalize">{s.name}</span>
+                  <span className="ml-auto pl-3 font-mono tabular-nums">
+                    {(Number(activeRow[s.key]) || 0).toLocaleString()}
+                  </span>
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Crisp native HTML X-axis date labels */}
+      {axis && (
+        <div className="mt-2.5 flex justify-between pl-12 text-[11.5px] font-medium text-ink-3">
+          {xLabels.map((lbl, idx) => (
+            <span key={`${lbl}-${idx}`} className="truncate">
+              {lbl}
+            </span>
           ))}
         </div>
       )}
@@ -227,13 +223,23 @@ export const AreaTrend = memo(function AreaTrend({
   );
 });
 
-/** Zero-dependency crisp SVG BarTrend */
+function useMemoLabels(data: Row[], maxCount: number) {
+  if (data.length <= maxCount) return data.map((d) => d.label);
+  const out: string[] = [];
+  for (let i = 0; i < maxCount; i++) {
+    const idx = Math.round((i / (maxCount - 1)) * (data.length - 1));
+    out.push(data[idx].label);
+  }
+  return out;
+}
+
+/** Crisp zero-dependency BarTrend — HTML labels (never stretched!) + smooth bars */
 export const BarTrend = memo(function BarTrend({
   data,
   dataKey,
   name,
   height = 240,
-  colors = ["#7257F5", "#477BFF"],
+  colors = ["#0F766E", "#38BDF8"],
 }: {
   data: Row[];
   dataKey: string;
@@ -241,99 +247,85 @@ export const BarTrend = memo(function BarTrend({
   height?: number;
   colors?: [string, string];
 }) {
-  const id = useSafeId();
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
-
-  const vw = 540;
-  const vh = height;
-  const padL = 40;
-  const padR = 8;
-  const padT = 12;
-  const padB = 26;
-  const plotW = vw - padL - padR;
-  const plotH = Math.max(40, vh - padT - padB);
 
   const maxVal = Math.max(1, ...data.map((r) => Number(r[dataKey]) || 0));
   const niceMax = maxVal <= 4 ? Math.ceil(maxVal) : Math.ceil(maxVal / 4) * 4;
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
-  const slotW = data.length > 0 ? plotW / data.length : plotW;
-  const barW = Math.max(4, Math.min(28, slotW * 0.65));
-  const labelStep = Math.max(1, Math.ceil(data.length / 7));
+  const yTicks = [1, 0.75, 0.5, 0.25, 0];
+  const xLabels = useMemoLabels(data, 6);
   const activeRow = hoverIdx !== null ? data[hoverIdx] : null;
+  const activePct = hoverIdx !== null && data.length > 0 ? ((hoverIdx + 0.5) / data.length) * 100 : 50;
 
   return (
     <div
-      className="relative w-full select-none"
+      className="relative flex w-full flex-col select-none"
       style={{ height }}
       onMouseLeave={() => setHoverIdx(null)}
     >
-      <svg viewBox={`0 0 ${vw} ${vh}`} preserveAspectRatio="none" className="block size-full">
-        <defs>
-          <linearGradient id={`${id}bar`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={colors[0]} />
-            <stop offset="100%" stopColor={colors[1]} />
-          </linearGradient>
-        </defs>
-        {ticks.map((t) => {
-          const y = padT + plotH * (1 - t);
-          return (
-            <g key={t}>
-              <line x1={padL} x2={vw - padR} y1={y} y2={y} stroke="#EEEBF7" strokeDasharray="4 4" />
-              <text x={padL - 8} y={y + 4} textAnchor="end" fill="#8E8BA6" fontSize="11" fontWeight="500">
-                {fmt(Math.round(niceMax * t))}
-              </text>
-            </g>
-          );
-        })}
-        {data.map((row, i) => {
-          const val = Math.max(0, Number(row[dataKey]) || 0);
-          const h = (val / niceMax) * plotH;
-          const cx = padL + slotW * i + slotW / 2;
-          const x = cx - barW / 2;
-          const y = padT + plotH - h;
-          return (
-            <g key={`${row.label}-${i}`} onMouseEnter={() => setHoverIdx(i)}>
-              <rect x={padL + slotW * i} y={padT} width={slotW} height={plotH} fill="transparent" />
-              {hoverIdx === i && (
-                <rect
-                  x={padL + slotW * i + 2}
-                  y={padT}
-                  width={Math.max(2, slotW - 4)}
-                  height={plotH}
-                  rx="6"
-                  fill="rgba(114,87,245,.07)"
-                />
-              )}
-              {h > 0 && (
-                <rect x={x} y={y} width={barW} height={h} rx="5" fill={`url(#${id}bar)`} />
-              )}
-              {(i % labelStep === 0 || i === data.length - 1) && (
-                <text x={cx} y={vh - 6} textAnchor="middle" fill="#8E8BA6" fontSize="11" fontWeight="500">
-                  {row.label}
-                </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-
-      {hoverIdx !== null && activeRow && (
-        <div
-          className="pointer-events-none absolute top-2 z-20 rounded-xl border border-white/10 bg-ink px-3 py-2 text-white shadow-xl"
-          style={{
-            left: `${Math.min(76, Math.max(8, ((padL + slotW * hoverIdx) / vw) * 100))}%`,
-          }}
-        >
-          <p className="mb-1 text-[11px] font-semibold text-white/60">{activeRow.label}</p>
-          <p className="flex items-center gap-2 text-[12.5px] font-semibold">
-            <span className="size-2 rounded-full" style={{ background: colors[0] }} />
-            <span className="text-white/75 capitalize">{name}</span>
-            <span className="ml-auto pl-3 tabular-nums">
-              {(Number(activeRow[dataKey]) || 0).toLocaleString()}
-            </span>
-          </p>
+      <div className="relative flex min-h-0 flex-1 items-stretch gap-3">
+        <div className="flex w-9 shrink-0 flex-col justify-between py-1 text-right font-mono text-[11px] font-medium text-ink-3 tabular-nums">
+          {yTicks.map((t) => (
+            <span key={t}>{fmt(Math.round(niceMax * t))}</span>
+          ))}
         </div>
-      )}
+
+        <div className="relative flex min-w-0 flex-1 items-end gap-1.5 border-b border-[#E6ECF4] pb-px">
+          {/* Horizontal subtle dashed guides */}
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+            {yTicks.slice(0, 4).map((t) => (
+              <span key={t} className="block w-full border-t border-dashed border-[#E6ECF4]" />
+            ))}
+          </div>
+
+          {data.map((row, i) => {
+            const val = Math.max(0, Number(row[dataKey]) || 0);
+            const pct = (val / niceMax) * 100;
+            return (
+              <div
+                key={`${row.label}-${i}`}
+                onMouseEnter={() => setHoverIdx(i)}
+                className="relative z-10 flex h-full flex-1 items-end justify-center rounded-t-lg transition-colors hover:bg-[#0F766E]/[.06]"
+              >
+                {val > 0 && (
+                  <span
+                    className="block w-full max-w-[26px] rounded-t-md transition-[height] duration-300"
+                    style={{
+                      height: `${Math.max(4, pct)}%`,
+                      background: `linear-gradient(180deg, ${colors[0]} 0%, ${colors[1]} 100%)`,
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
+
+          {hoverIdx !== null && activeRow && (
+            <div
+              className="pointer-events-none absolute top-1 z-20 rounded-xl border border-white/10 bg-[#0A1424] px-3 py-2 text-white shadow-xl"
+              style={{
+                left: `clamp(4px, calc(${activePct}% - 68px), calc(100% - 148px))`,
+              }}
+            >
+              <p className="mb-1 text-[11px] font-semibold text-white/60">{activeRow.label}</p>
+              <p className="flex items-center gap-2 text-[12.5px] font-semibold">
+                <span className="size-2 rounded-full" style={{ background: colors[0] }} />
+                <span className="text-white/75 capitalize">{name}</span>
+                <span className="ml-auto pl-3 font-mono tabular-nums">
+                  {(Number(activeRow[dataKey]) || 0).toLocaleString()}
+                </span>
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-2.5 flex justify-between pl-12 text-[11.5px] font-medium text-ink-3">
+        {xLabels.map((lbl, idx) => (
+          <span key={`${lbl}-${idx}`} className="truncate">
+            {lbl}
+          </span>
+        ))}
+      </div>
     </div>
   );
 });
