@@ -531,48 +531,59 @@ export default function Dashboard({ section }: { section: string }) {
         {/* Seamless Pulso top bar: always visible on Overview & mobile; hidden on desktop subpages so PageHeader owns the top row cleanly */}
         <header
           className={cx(
-            "dash-header relative z-20 px-4 pt-4 pb-2 sm:px-7 lg:px-8",
+            "dash-header relative z-20 px-4 pt-3.5 pb-1.5 sm:px-7 lg:px-8 lg:pt-4 lg:pb-2",
             meta.id !== "overview" && "lg:hidden",
           )}
         >
-          <div className="mx-auto flex h-12 max-w-[1360px] items-center justify-between gap-3">
-            {/* Left: Mobile menu + Clean greeting on Overview only */}
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="mx-auto flex h-11 max-w-[1360px] items-center justify-between gap-2.5 lg:h-12">
+            {/* Left: Mobile menu + Clean greeting on Overview / Shob Link logo on mobile subpages */}
+            <div className="flex min-w-0 items-center gap-2.5">
               <button
                 aria-label="Open menu"
                 onClick={() => setDrawer(true)}
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-[#0A1424] text-white shadow-[0_8px_20px_-8px_rgba(10,20,36,0.45)] transition active:scale-95 lg:hidden cursor-pointer"
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-[#0A1424] text-white shadow-[0_6px_16px_-6px_rgba(10,20,36,0.45)] transition active:scale-95 lg:hidden cursor-pointer"
               >
                 <Menu className="size-4" />
               </button>
-              {meta.id === "overview" && (
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <h1 className="truncate text-[21px] font-bold tracking-[-0.03em] text-[#0A1424] sm:text-[24px]">
+              {meta.id === "overview" ? (
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 className="truncate text-[18px] font-bold tracking-[-0.03em] text-[#0A1424] sm:text-[22px] lg:text-[24px]">
                     Hi {first}
                   </h1>
                   {isPro && (
-                    <span className="inline-flex items-center rounded-full border border-[#99F6E4] bg-[#E6FAF5] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0F766E] uppercase">
+                    <span className="hidden items-center rounded-full border border-[#99F6E4] bg-[#E6FAF5] px-2 py-0.5 font-mono text-[10px] font-bold text-[#0F766E] uppercase sm:inline-flex">
                       Pro
                     </span>
                   )}
                 </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate("/dashboard/overview")}
+                  className="lg:hidden cursor-pointer"
+                  aria-label="Shob Link Overview"
+                >
+                  <Logo tone="ink" dot="#14B8A6" />
+                </button>
               )}
             </div>
 
             {/* Right: Sleek floating pill action bar */}
-            <div className="flex items-center gap-1 rounded-full border border-white/95 bg-white/88 p-1 shadow-[inset_0_1px_0_#fff,0_10px_28px_-14px_rgba(16,48,90,0.28)]">
+            <div className="flex shrink-0 items-center gap-1 rounded-full border border-white/95 bg-white/92 p-1 shadow-[inset_0_1px_0_#fff,0_8px_24px_-12px_rgba(16,48,90,0.25)]">
               <button
                 type="button"
                 onClick={() => navigate("/dashboard/links?add=1")}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-ink transition hover:bg-[#EEF3F8] active:scale-95 cursor-pointer"
+                className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-xs font-semibold text-ink transition hover:bg-[#EEF3F8] active:scale-95 sm:px-3.5 cursor-pointer"
               >
                 <Plus className="size-3.5 text-[#0F766E]" />
-                <span>Add link</span>
+                <span>Add</span>
+                <span className="hidden sm:inline">link</span>
               </button>
               <button
                 type="button"
                 onClick={() => navigate(`/${profile.username}`)}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0A1424] px-3.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#16253E] active:scale-95 cursor-pointer"
+                aria-label="View live page"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0A1424] px-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-[#16253E] active:scale-95 sm:px-3.5 cursor-pointer"
               >
                 <Eye className="size-3.5 text-[#2DD4BF]" />
                 <span className="hidden sm:inline">View page</span>
@@ -593,11 +604,11 @@ export default function Dashboard({ section }: { section: string }) {
         </main>
       </div>
 
-      {/* Mobile bottom tab bar */}
-      <nav className="dash-mobile-nav fixed inset-x-0 bottom-0 z-40 border-t border-[#E4EAF2] bg-white/98 px-1.5 pt-1.5 pb-[max(8px,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_-10px_rgba(16,48,90,0.12)] lg:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-6 gap-0.5">
+      {/* Mobile floating Pulso-style 5-tab bottom dock */}
+      <nav className="dash-mobile-nav pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="pointer-events-auto mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[22px] border border-white/10 bg-[#0A1424]/96 p-1.5 shadow-[0_14px_34px_-12px_rgba(10,20,36,0.55)]">
           {SECTIONS.filter((s) =>
-            ["overview", "my-page", "links", "appearance", "analytics", "upgrade"].includes(s.id),
+            ["overview", "my-page", "links", "appearance", "analytics"].includes(s.id),
           ).map((s) => {
             const active = meta.id === s.id;
             return (
@@ -606,14 +617,19 @@ export default function Dashboard({ section }: { section: string }) {
                 onClick={() => navigate(`/dashboard/${s.id}`)}
                 aria-current={active ? "page" : undefined}
                 className={cx(
-                  "flex flex-col items-center gap-1 rounded-xl py-2 text-[10px] transition-colors active:scale-95 cursor-pointer",
+                  "flex flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[10px] font-medium transition-colors active:scale-95 cursor-pointer",
                   active
-                    ? "bg-[#0A1424] font-semibold text-white"
-                    : "text-ink-3 hover:text-ink",
+                    ? "bg-white font-semibold text-[#0A1424] shadow-xs"
+                    : "text-white/65 hover:text-white",
                 )}
               >
-                <s.icon className={cx("size-[18px]", active && "text-[#2DD4BF]")} />
-                <span className="truncate max-w-full px-0.5">{s.label}</span>
+                <s.icon
+                  className={cx("size-[17px]", active ? "text-[#0F766E]" : "text-white/70")}
+                  strokeWidth={active ? 2.2 : 1.8}
+                />
+                <span className="truncate max-w-full px-1">
+                  {s.id === "appearance" ? "Style" : s.id === "my-page" ? "Page" : s.label}
+                </span>
               </button>
             );
           })}
