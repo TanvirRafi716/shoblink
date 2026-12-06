@@ -273,47 +273,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === 'delete-account') {
       const userId = getSessionUserId(req);
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
+      if (!checkRateLimit(`delacc:${userId}`, 5, 15 * 60 * 1000)) {
+        return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes.' });
+      }
 
       const confirm = String((req.body as { confirm?: string } | undefined)?.confirm || '').trim();
       if (confirm !== 'DELETE') {
         return res.status(400).json({ error: 'Type DELETE to confirm account deletion' });
       }
 
-      await sql`DELETE FROM users WHERE id = ${userId}`;
-      clearSessionCookie(res);
-      return res.status(200).json({ ok: true });
-    }
-
-    // Change password for logged-in user
-    if (action === 'change-password') {
-      const userId = getSessionUserId(req);
-      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-      if (!checkRateLimit(`chpass:${userId}`, 10, 15 * 60 * 1000)) {
-        return res.status(429).json({ error: 'Too many attempts. Please wait a few minutes.' });
-      }
-      const body = (req.body || {}) as { currentPassword?: string; newPassword?: string };
-      const currentPassword = String(body.currentPassword || '');
-      const newPassword = String(body.newPassword || '');
-      if (!currentPassword || newPassword.length < 6 || newPassword.length > 128) {
-        return res.status(400).json({ error: 'Current password and new password (6–128 chars) required' });
-      }
-      const [user] = await sql`SELECT id, password_hash FROM users WHERE id = ${userId}`;
-      if (!user || !verifyPassword(currentPassword, String(user.password_hash))) {
-        return res.status(401).json({ error: 'Current password is incorrect' });
-      }
-      const nextHash = hashPassword(newPassword);
-      await sql`UPDATE users SET password_hash = ${nextHash} WHERE id = ${userId}`;
-      return res.status(200).json({ ok: true });
-    }
-
-    // Permanently delete logged-in user's account and all cascaded data
-    if (action === 'delete-account') {
-      const userId = getSessionUserId(req);
-      if (!userId) return res.status(401).json({ error: 'Unauthorized' });
-      const confirm = String((req.body as { confirm?: string } | undefined)?.confirm || '').trim();
-      if (confirm !== 'DELETE') {
-        return res.status(400).json({ error: 'Type DELETE to confirm permanent account deletion' });
-      }
       await sql`DELETE FROM users WHERE id = ${userId}`;
       clearSessionCookie(res);
       return res.status(200).json({ ok: true });

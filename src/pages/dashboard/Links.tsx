@@ -101,8 +101,10 @@ export default function Links() {
   const [emailSubtitle, setEmailSubtitle] = useState(
     profile.emailBlock?.subtitle ?? "Get updates straight to your inbox.",
   );
-  const [subscribers, setSubscribers] = useState<Array<{ id: string; email: string; subscribedAt: string }>>([]);
-  const [loadingSubs, setLoadingSubs] = useState(false);
+  const [subscribers, setSubscribers] = useState<Array<{ id: string; email: string; subscribedAt: string }>>(
+    () => api.getCachedSubscribers() ?? [],
+  );
+  const [loadingSubs, setLoadingSubs] = useState(() => !api.getCachedSubscribers());
   const [mobilePreview, setMobilePreview] = useState(false);
 
   useEffect(() => {

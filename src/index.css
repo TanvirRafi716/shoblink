@@ -194,7 +194,7 @@ html {
 }
 
 .dash-view-in {
-  animation: dashViewIn 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: dashViewIn 110ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -237,22 +237,22 @@ html {
 }
 
 .pulso-in {
-  animation: pulsoCardIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pulsoCardIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.pulso-in-1 { animation-delay: 20ms; }
-.pulso-in-2 { animation-delay: 70ms; }
-.pulso-in-3 { animation-delay: 120ms; }
-.pulso-in-4 { animation-delay: 170ms; }
-.pulso-in-5 { animation-delay: 210ms; }
-.pulso-in-6 { animation-delay: 250ms; }
+.pulso-in-1 { animation-delay: 0ms; }
+.pulso-in-2 { animation-delay: 20ms; }
+.pulso-in-3 { animation-delay: 40ms; }
+.pulso-in-4 { animation-delay: 60ms; }
+.pulso-in-5 { animation-delay: 75ms; }
+.pulso-in-6 { animation-delay: 90ms; }
 
 .pulso-pill {
-  animation: pulsoPillRise 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: pulsoPillRise 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .pulso-line {
   stroke-dasharray: 1200;
-  animation: pulsoLineDraw 750ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  animation: pulsoLineDraw 450ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
 }
 
 @media (prefers-reduced-motion: reduce) {

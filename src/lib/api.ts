@@ -90,6 +90,10 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 const analyticsCache = new Map<number, { ts: number; data: AnalyticsPayload }>();
+let subscribersCache: {
+  ts: number;
+  data: { id: string; email: string; subscribedAt: string }[];
+} | null = null;
 
 export const api = {
   getSession: () => jsonFetch<SessionPayload>('/api/auth'),
@@ -132,15 +136,31 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ username, email }),
     }),
-  getSubscribers: () =>
-    jsonFetch<{ subscribers: { id: string; email: string; subscribedAt: string }[] }>(
+  getCachedSubscribers: () =>
+    subscribersCache && Date.now() - subscribersCache.ts < 60_000 ? subscribersCache.data : null,
+  getSubscribers: async () => {
+    if (subscribersCache && Date.now() - subscribersCache.ts < 60_000) {
+      return { subscribers: subscribersCache.data };
+    }
+    const res = await jsonFetch<{ subscribers: { id: string; email: string; subscribedAt: string }[] }>(
       '/api/subscribers',
-    ),
-  deleteSubscriber: (id: string) =>
-    jsonFetch<{ ok: boolean }>('/api/subscribers', {
+    );
+    subscribersCache = { ts: Date.now(), data: res.subscribers };
+    return res;
+  },
+  deleteSubscriber: async (id: string) => {
+    const res = await jsonFetch<{ ok: boolean }>('/api/subscribers', {
       method: 'DELETE',
       body: JSON.stringify({ id }),
-    }),
+    });
+    if (subscribersCache) {
+      subscribersCache = {
+        ts: subscribersCache.ts,
+        data: subscribersCache.data.filter((s) => s.id !== id),
+      };
+    }
+    return res;
+  },
   getPublicProfile: (username: string) =>
     jsonFetch<{ profile: ProfileConfig; links: LinkItem[]; showBranding: boolean }>(
       `/api/profile?username=${encodeURIComponent(username)}`,
@@ -155,9 +175,13 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ links }),
     }),
+  getCachedAnalytics: (days: 7 | 30 | 90 = 30) => {
+    const cached = analyticsCache.get(days);
+    return cached && Date.now() - cached.ts < 60_000 ? cached.data : null;
+  },
   getAnalytics: async (days: 7 | 30 | 90 = 30) => {
     const cached = analyticsCache.get(days);
-    if (cached && Date.now() - cached.ts < 45_000) {
+    if (cached && Date.now() - cached.ts < 60_000) {
       return cached.data;
     }
     const data = await jsonFetch<AnalyticsPayload>(`/api/analytics?days=${days}`);

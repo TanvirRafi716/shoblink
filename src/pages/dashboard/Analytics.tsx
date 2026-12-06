@@ -14,7 +14,9 @@ export default function Analytics() {
   const { links, toast } = useApp();
   const [range, setRange] = useState<"7" | "30" | "90">("30");
   const [linkSort, setLinkSort] = useState<"clicks" | "ctr">("clicks");
-  const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(() =>
+    api.getCachedAnalytics(30),
+  );
 
   useEffect(() => {
     let active = true;

@@ -431,7 +431,9 @@ function CoastalWaveArt({
 export default function Overview() {
   const { profile, links, showBranding, isPro, toast } = useApp();
   const [chartMode, setChartMode] = useState<"both" | "views" | "clicks">("both");
-  const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(null);
+  const [analytics, setAnalytics] = useState<AnalyticsPayload | null>(() =>
+    api.getCachedAnalytics(7),
+  );
 
   useEffect(() => {
     let active = true;

@@ -23,6 +23,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // Public: visitor subscribes to a creator's email list
     if (req.method === 'POST') {
+      if (!verifyCsrfOrigin(req)) {
+        return res.status(403).json({ error: 'Cross-origin request blocked' });
+      }
       const ip = getClientIp(req);
       if (!checkRateLimit(`sub:${ip}`, 15, 15 * 60 * 1000)) {
         return res.status(429).json({ error: 'Too many requests. Please try again later.' });
