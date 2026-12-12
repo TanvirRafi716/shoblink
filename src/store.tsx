@@ -72,7 +72,7 @@ interface AppState {
   isPro: boolean;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string, username: string, name?: string) => Promise<void>;
+  signup: (email: string, password: string, username: string, code: string, name?: string) => Promise<void>;
   logout: () => Promise<void>;
   redeemCoupon: (code: string) => Promise<void>;
   profile: ProfileConfig;
@@ -193,8 +193,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signup = useCallback(
-    async (email: string, password: string, username: string, name?: string) => {
-      const res = await api.signup({ email, password, username, name });
+    async (email: string, password: string, username: string, code: string, name?: string) => {
+      const res = await api.signup({ email, password, username, code, name });
       syncingRef.current = true;
       setUser(res.user);
       setPlan(res.plan ?? "free");

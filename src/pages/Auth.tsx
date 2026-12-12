@@ -25,10 +25,12 @@ function getInitialError() {
 export default function Auth({ initialMode = "login" }: { initialMode?: "login" | "signup" }) {
   const { login, signup, toast } = useApp();
   const [mode, setMode] = useState<"login" | "signup" | "forgot">(initialMode);
+  const [signupStep, setSignupStep] = useState<"details" | "code">("details");
   const [forgotStep, setForgotStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [resetCode, setResetCode] = useState("");
+  const [signupCode, setSignupCode] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [username, setUsername] = useState(getInitialHandle);
   const [name, setName] = useState("");
@@ -53,7 +55,7 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
         : activeField === "email"
           ? email.length
           : activeField === "code"
-            ? resetCode.length
+            ? (mode === "signup" ? signupCode.length : resetCode.length)
             : activeField === "password"
               ? password.length
               : 0;
@@ -99,7 +101,14 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
         return;
       }
       if (mode === "signup") {
-        await signup(email, password, username, name || username);
+        if (signupStep === "details") {
+          const res = await api.sendSignupCode({ email, password, username, name: name || username });
+          setInfo(res.message || `We sent a 6-digit verification code to ${email}`);
+          setSignupCode("");
+          setSignupStep("code");
+          return;
+        }
+        await signup(email, password, username, signupCode, name || username);
         toast("Account created! Welcome to Shob Link");
       } else {
         await login(email, password);
@@ -185,6 +194,8 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                       onClick={() => {
                         setError("");
                         setInfo("");
+                        setSignupStep("details");
+                        setForgotStep("email");
                         setMode(tab.id);
                       }}
                       className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
@@ -200,14 +211,18 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
 
             <h1 className="text-2xl font-semibold tracking-[-0.025em] text-ink leading-tight">
               {mode === "signup"
-                ? "Create your Shob Link"
+                ? signupStep === "code"
+                  ? "Verify your email"
+                  : "Create your Shob Link"
                 : mode === "forgot"
                   ? "Reset your password"
                   : "Welcome back"}
             </h1>
             <p className="mt-1 text-[13px] text-ink-3 leading-relaxed">
               {mode === "signup"
-                ? "Claim your handle and launch your page in seconds."
+                ? signupStep === "code"
+                  ? "Enter the 6-digit code we sent to your inbox to activate your page."
+                  : "Claim your handle and launch your page in seconds."
                 : mode === "forgot"
                   ? forgotStep === "email"
                     ? "Enter your email to get a 6-digit reset code."
@@ -264,8 +279,8 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className={mode === "forgot" ? "mt-4 space-y-3" : "space-y-3"}>
-              {mode === "signup" && (
+            <form onSubmit={handleSubmit} className={mode === "forgot" || (mode === "signup" && signupStep === "code") ? "mt-4 space-y-3" : "space-y-3"}>
+              {mode === "signup" && signupStep === "details" && (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="Username">
                     <Input
@@ -297,19 +312,53 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                 </div>
               )}
 
-              <Field label="Email">
-                <Input
-                  icon={<Mail className="size-3.5" />}
-                  type="email"
-                  required
-                  placeholder="you@example.com"
-                  value={email}
-                  onFocus={() => setActiveField("email")}
-                  onBlur={() => setActiveField("none")}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="h-10"
-                />
-              </Field>
+              {!(mode === "signup" && signupStep === "code") && (
+                <Field label="Email">
+                  <Input
+                    icon={<Mail className="size-3.5" />}
+                    type="email"
+                    required
+                    placeholder="you@example.com"
+                    value={email}
+                    onFocus={() => setActiveField("email")}
+                    onBlur={() => setActiveField("none")}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="h-10"
+                  />
+                </Field>
+              )}
+
+              {mode === "signup" && signupStep === "code" && (
+                <Field
+                  label="6-Digit Verification Code"
+                  hint={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError("");
+                        setInfo("");
+                        setSignupStep("details");
+                      }}
+                      className="font-semibold text-ink hover:text-brand-500 cursor-pointer"
+                    >
+                      Change email
+                    </button>
+                  }
+                >
+                  <Input
+                    icon={<KeyRound className="size-3.5" />}
+                    inputMode="numeric"
+                    required
+                    maxLength={6}
+                    placeholder="123456"
+                    value={signupCode}
+                    onFocus={() => setActiveField("code")}
+                    onBlur={() => setActiveField("none")}
+                    onChange={(e) => setSignupCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    className="h-10 font-mono tracking-widest"
+                  />
+                </Field>
+              )}
 
               {mode === "forgot" && forgotStep === "code" && (
                 <Field label="6-Digit Reset Code">
@@ -328,7 +377,7 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                 </Field>
               )}
 
-              {(mode !== "forgot" || forgotStep === "code") && (
+              {((mode === "login") || (mode === "signup" && signupStep === "details") || (mode === "forgot" && forgotStep === "code")) && (
                 <Field
                   label={mode === "forgot" ? "New Password" : "Password"}
                   hint={
@@ -378,7 +427,9 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                 {loading
                   ? "Please wait..."
                   : mode === "signup"
-                    ? "Create free account"
+                    ? signupStep === "code"
+                      ? "Verify & create account"
+                      : "Send verification code"
                     : mode === "forgot"
                       ? forgotStep === "email"
                         ? "Send 6-digit code"
@@ -386,6 +437,27 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                       : "Log in"}
                 {!loading && <ArrowRight className="size-4" />}
               </Button>
+              {mode === "signup" && signupStep === "code" && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={async () => {
+                    setError("");
+                    setLoading(true);
+                    try {
+                      const res = await api.sendSignupCode({ email, password, username, name: name || username });
+                      setInfo(res.message || `New code sent to ${email}`);
+                    } catch (err: any) {
+                      setError(err?.message || "Could not resend code");
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                  className="w-full pt-1 text-center text-xs font-medium text-ink-3 hover:text-ink disabled:opacity-50 cursor-pointer"
+                >
+                  Didn’t get the code? <span className="font-semibold text-ink">Resend code</span>
+                </button>
+              )}
             </form>
 
             <p className="mt-4 text-center text-xs text-ink-3">
@@ -399,6 +471,7 @@ export default function Auth({ initialMode = "login" }: { initialMode?: "login" 
                 onClick={() => {
                   setError("");
                   setInfo("");
+                  setSignupStep("details");
                   setForgotStep("email");
                   setMode(mode === "login" ? "signup" : "login");
                 }}

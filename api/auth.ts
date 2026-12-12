@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import {
   checkRateLimit,
@@ -13,11 +14,74 @@ import {
   verifyPassword,
 } from './_lib/auth.js';
 import { getSql, mapLinkRow, mapProfileRow } from './_lib/db.js';
-import { hashResetCode, sendResetCodeEmail, verifyResetCodeHash } from './_lib/mail.js';
+import {
+  hashEmailCode,
+  hashResetCode,
+  sendResetCodeEmail,
+  sendSignupCodeEmail,
+  verifyEmailCodeHash,
+  verifyResetCodeHash,
+} from './_lib/mail.js';
 import { getUserPlan, RESERVED_HANDLES, validateServerHandle } from './_lib/plan.js';
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const OAUTH_STATE_COOKIE = 'shoblink_oauth_state';
+
+const DISPOSABLE_DOMAINS = new Set([
+  'mailinator.com',
+  'tempmail.com',
+  'temp-mail.org',
+  '10minutemail.com',
+  'guerrillamail.com',
+  'yopmail.com',
+  'trashmail.com',
+  'throwawaymail.com',
+  'sharklasers.com',
+  'getnada.com',
+  'dispostable.com',
+  'maildrop.cc',
+  'fakeinbox.com',
+  'mintemail.com',
+  'mohmal.com',
+  'mailnesia.com',
+  'emailondeck.com',
+]);
+
+async function checkEmailDomainDeliverable(email: string): Promise<string | null> {
+  const domain = email.split('@')[1]?.toLowerCase() || '';
+  if (!domain || DISPOSABLE_DOMAINS.has(domain)) {
+    return 'Temporary or disposable emails are not allowed. Please use a real email.';
+  }
+  try {
+    const mx = await Promise.race([
+      dns.resolveMx(domain),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('DNS_TIMEOUT')), 2500)),
+    ]);
+    if (!Array.isArray(mx) || mx.length === 0) {
+      return 'This email domain cannot receive emails. Please use a valid email.';
+    }
+  } catch (err: any) {
+    if (err?.message === 'DNS_TIMEOUT') return null; // Fail open on transient DNS timeout; OTP still verifies ownership
+    if (err?.code === 'ENOTFOUND' || err?.code === 'ENODATA' || err?.code === 'ENOTIMP') {
+      return 'This email domain does not exist. Please check your email address.';
+    }
+  }
+  return null;
+}
+
+async function ensureEmailVerificationsTable(sql: ReturnType<typeof getSql>) {
+  await sql`
+    CREATE TABLE IF NOT EXISTS email_verifications (
+      id BIGSERIAL PRIMARY KEY,
+      email TEXT NOT NULL,
+      code_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      expires_at TIMESTAMPTZ NOT NULL,
+      used BOOLEAN NOT NULL DEFAULT FALSE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+}
 
 function getRequestOrigin(req: VercelRequest): string {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'www.shoblink.me')
@@ -400,11 +464,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(429).json({ error: 'Too many attempts. Please try again in a few minutes.' });
     }
 
-    const { email, password, username, name } = (req.body || {}) as {
+    const { email, password, username, name, code } = (req.body || {}) as {
       email?: string;
       password?: string;
       username?: string;
       name?: string;
+      code?: string;
     };
 
     const cleanEmail = (email || '').trim().toLowerCase().slice(0, 160);
@@ -412,7 +477,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(400).json({ error: 'Valid email and password (6–128 chars) required' });
     }
 
-    if (action === 'signup') {
+    if (action === 'signup-code') {
+      if (
+        !checkRateLimit(`signup-code:ip:${ip}`, 6, 15 * 60 * 1000) ||
+        !checkRateLimit(`signup-code:email:${cleanEmail}`, 3, 15 * 60 * 1000)
+      ) {
+        return res.status(429).json({ error: 'Too many verification requests. Please wait a few minutes.' });
+      }
+
+      if (!(process.env.SMTP_USER || '').trim() || !(process.env.SMTP_PASS || '').trim()) {
+        return res.status(503).json({ error: 'Email verification is not configured on the server yet.' });
+      }
+
       const cleanHandle = (username || cleanEmail.split('@')[0])
         .toLowerCase()
         .replace(/[^a-z0-9_.]/g, '')
@@ -421,6 +497,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const handleErr = validateServerHandle(cleanHandle);
       if (handleErr) {
         return res.status(400).json({ error: handleErr });
+      }
+
+      const domainErr = await checkEmailDomainDeliverable(cleanEmail);
+      if (domainErr) {
+        return res.status(400).json({ error: domainErr });
       }
 
       const existingEmail = await sql`SELECT id FROM users WHERE email = ${cleanEmail}`;
@@ -432,6 +513,80 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (existingHandle.length > 0) {
         return res.status(409).json({ error: 'Username is already taken' });
       }
+
+      await ensureEmailVerificationsTable(sql);
+      await sql`UPDATE email_verifications SET used = TRUE WHERE email = ${cleanEmail} AND used = FALSE`;
+
+      const otp = String(crypto.randomInt(100000, 1000000));
+      const codeHash = hashEmailCode('signup', cleanEmail, otp);
+      await sql`
+        INSERT INTO email_verifications (email, code_hash, expires_at)
+        VALUES (${cleanEmail}, ${codeHash}, NOW() + INTERVAL '15 minutes')
+      `;
+      await sendSignupCodeEmail(cleanEmail, otp);
+
+      return res.status(200).json({
+        ok: true,
+        message: `We sent a 6-digit verification code to ${cleanEmail}`,
+      });
+    }
+
+    if (action === 'signup') {
+      const cleanCode = String(code || '').replace(/\D/g, '').slice(0, 6);
+      if (cleanCode.length !== 6) {
+        return res.status(400).json({ error: 'Enter the 6-digit verification code sent to your email' });
+      }
+
+      const cleanHandle = (username || cleanEmail.split('@')[0])
+        .toLowerCase()
+        .replace(/[^a-z0-9_.]/g, '')
+        .slice(0, 30);
+
+      const handleErr = validateServerHandle(cleanHandle);
+      if (handleErr) {
+        return res.status(400).json({ error: handleErr });
+      }
+
+      const domainErr = await checkEmailDomainDeliverable(cleanEmail);
+      if (domainErr) {
+        return res.status(400).json({ error: domainErr });
+      }
+
+      const existingEmail = await sql`SELECT id FROM users WHERE email = ${cleanEmail}`;
+      if (existingEmail.length > 0) {
+        return res.status(409).json({ error: 'Email is already registered' });
+      }
+
+      const existingHandle = await sql`SELECT user_id FROM profiles WHERE LOWER(username) = ${cleanHandle}`;
+      if (existingHandle.length > 0) {
+        return res.status(409).json({ error: 'Username is already taken' });
+      }
+
+      await ensureEmailVerificationsTable(sql);
+      const [verifyRow] = await sql`
+        SELECT id, code_hash, attempts
+        FROM email_verifications
+        WHERE email = ${cleanEmail} AND used = FALSE AND expires_at > NOW()
+        ORDER BY created_at DESC
+        LIMIT 1
+      `;
+
+      if (!verifyRow) {
+        return res.status(400).json({ error: 'Invalid or expired verification code' });
+      }
+
+      const ok = verifyEmailCodeHash('signup', cleanEmail, cleanCode, String(verifyRow.code_hash));
+      if (!ok) {
+        const nextAttempts = Number(verifyRow.attempts || 0) + 1;
+        await sql`
+          UPDATE email_verifications
+          SET attempts = ${nextAttempts}, used = ${nextAttempts >= 5}
+          WHERE id = ${verifyRow.id}
+        `;
+        return res.status(400).json({ error: 'Invalid or expired verification code' });
+      }
+
+      await sql`UPDATE email_verifications SET used = TRUE WHERE email = ${cleanEmail} AND used = FALSE`;
 
       const passwordHash = hashPassword(password);
       const [newUser] = await sql`

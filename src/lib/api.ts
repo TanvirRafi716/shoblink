@@ -97,7 +97,12 @@ let subscribersCache: {
 
 export const api = {
   getSession: () => jsonFetch<SessionPayload>('/api/auth'),
-  signup: (payload: { email: string; password: string; username: string; name?: string }) =>
+  sendSignupCode: (payload: { email: string; password: string; username: string; name?: string }) =>
+    jsonFetch<{ ok: boolean; message: string }>('/api/auth?action=signup-code', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  signup: (payload: { email: string; password: string; username: string; code: string; name?: string }) =>
     jsonFetch<SessionPayload>('/api/auth?action=signup', {
       method: 'POST',
       body: JSON.stringify(payload),
