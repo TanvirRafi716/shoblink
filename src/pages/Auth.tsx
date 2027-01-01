@@ -9,7 +9,7 @@ import { Button, Field, Input } from "../components/ui";
 
 function getInitialHandle() {
   const params = new URLSearchParams(window.location.search);
-  return (params.get("handle") || "").toLowerCase().replace(/[^a-z0-9_.]/g, "");
+  return cleanHandleInput(params.get("handle") || "");
 }
 
 function getInitialError() {

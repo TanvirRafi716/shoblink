@@ -169,6 +169,7 @@ export const api = {
   getPublicProfile: (username: string) =>
     jsonFetch<{ profile: ProfileConfig; links: LinkItem[]; showBranding: boolean }>(
       `/api/profile?username=${encodeURIComponent(username)}`,
+      { credentials: 'omit' },
     ),
   saveProfile: (payload: { profile: ProfileConfig; showBranding: boolean; published: boolean }) =>
     jsonFetch<{ profile: ProfileConfig }>('/api/profile', {
@@ -197,7 +198,11 @@ export const api = {
     fetch('/api/click', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ type: 'view', username }),
+      body: JSON.stringify({
+        type: 'view',
+        username,
+        referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
+      }),
       keepalive: true,
     }).catch(() => {}),
   trackClick: (linkId: string) =>

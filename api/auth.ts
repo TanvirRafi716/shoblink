@@ -146,7 +146,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         }
         const rawHandle = String(req.query.handle || '')
           .toLowerCase()
-          .replace(/[^a-z0-9_.]/g, '')
+          .replace(/[^a-z0-9_.-]/g, '')
           .slice(0, 30);
         const nonce = crypto.randomBytes(16).toString('hex');
         const stateToken = signOAuthState({ nonce, handle: rawHandle, iat: Date.now() });
@@ -491,7 +491,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const cleanHandle = (username || cleanEmail.split('@')[0])
         .toLowerCase()
-        .replace(/[^a-z0-9_.]/g, '')
+        .replace(/[^a-z0-9_.-]/g, '')
         .slice(0, 30);
 
       const handleErr = validateServerHandle(cleanHandle);
@@ -539,7 +539,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const cleanHandle = (username || cleanEmail.split('@')[0])
         .toLowerCase()
-        .replace(/[^a-z0-9_.]/g, '')
+        .replace(/[^a-z0-9_.-]/g, '')
         .slice(0, 30);
 
       const handleErr = validateServerHandle(cleanHandle);

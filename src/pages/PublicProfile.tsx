@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Copy, LayoutDashboard, Share2 } from "lucide-react";
 import { CREATORS, creatorPage } from "../data/sample";
 import { navigate, useApp } from "../store";
 import { api, safeHref } from "../lib/api";
+import { validateHandle } from "../lib/handles";
 import { ProfileView, isLightColor } from "../components/profile";
 import { Logo, LogoMark } from "../components/icons";
 import { Button, Modal, cx } from "../components/ui";
@@ -11,22 +12,27 @@ import type { LinkItem, ProfileConfig, ProfileContent } from "../types";
 
 export default function PublicProfile({ handle }: { handle: string }) {
   const app = useApp();
-  const own = Boolean(app.user && handle === app.profile.username);
+  const normalizedHandle = handle.trim().toLowerCase();
+  const handleError = validateHandle(handle);
+  const invalidHandle = handleError !== null;
+
+  const own = Boolean(!invalidHandle && app.user && normalizedHandle === app.profile.username);
   const localBase = useMemo(() => {
+    if (invalidHandle) return null;
     if (own) return { profile: app.profile, links: app.links, content: undefined as ProfileContent | undefined };
-    const c = CREATORS.find((x) => x.handle === handle);
+    const c = CREATORS.find((x) => x.handle === normalizedHandle);
     return c ? creatorPage(c) : null;
-  }, [own, handle, app.profile, app.links]);
+  }, [invalidHandle, own, normalizedHandle, app.profile, app.links]);
 
   const [remoteBase, setRemoteBase] = useState<{
     profile: ProfileConfig;
     links: LinkItem[];
     content?: ProfileContent;
   } | null>(null);
-  const [loadingRemote, setLoadingRemote] = useState(!localBase);
+  const [loadingRemote, setLoadingRemote] = useState(!localBase && !invalidHandle);
 
   useEffect(() => {
-    if (localBase) {
+    if (localBase || invalidHandle) {
       setRemoteBase(null);
       setLoadingRemote(false);
       return;
@@ -34,7 +40,7 @@ export default function PublicProfile({ handle }: { handle: string }) {
     let active = true;
     setLoadingRemote(true);
     api
-      .getPublicProfile(handle)
+      .getPublicProfile(normalizedHandle)
       .then((res) => {
         if (active) {
           setRemoteBase({ profile: res.profile, links: res.links });
@@ -49,22 +55,32 @@ export default function PublicProfile({ handle }: { handle: string }) {
     return () => {
       active = false;
     };
-  }, [handle, localBase]);
+  }, [normalizedHandle, localBase, invalidHandle]);
 
   const base = localBase ?? remoteBase;
+  const trackedHandleRef = useRef<string | null>(null);
 
-  // Track page view when opening own page directly (external visitors are tracked by GET /api/profile)
+  // Track every public profile view (both visitors and owner) exactly once per handle
   useEffect(() => {
-    if (own) {
-      api.trackView(handle);
-    }
-  }, [own, handle]);
+    if (invalidHandle || !base) return;
+    if (trackedHandleRef.current === normalizedHandle) return;
+    trackedHandleRef.current = normalizedHandle;
+    api.trackView(normalizedHandle);
+  }, [invalidHandle, base, normalizedHandle]);
 
   // Dynamic SEO title & meta for proper indexing of shoblink.me/{handle}
   useEffect(() => {
+    if (invalidHandle) {
+      document.title = "Page not found | Shob Link";
+      return () => {
+        document.title = "Shob Link — One link for everything you make";
+      };
+    }
     if (!base) {
-      document.title = `@${handle} | Shob Link`;
-      return;
+      document.title = `@${normalizedHandle} | Shob Link`;
+      return () => {
+        document.title = "Shob Link — One link for everything you make";
+      };
     }
     document.title = `${base.profile.name} (@${base.profile.username}) | Shob Link`;
     const metaDesc = document.querySelector('meta[name="description"]');
@@ -74,30 +90,51 @@ export default function PublicProfile({ handle }: { handle: string }) {
     return () => {
       document.title = "Shob Link — One link for everything you make";
     };
-  }, [base, handle]);
+  }, [base, normalizedHandle, invalidHandle]);
 
   const [share, setShare] = useState(false);
 
   if (loadingRemote)
     return (
       <div className="grid min-h-screen place-items-center bg-lavender px-6 text-center">
-        <p className="text-sm text-ink-3">Loading shoblink.me/{handle}...</p>
+        <p className="text-sm text-ink-3">Loading shoblink.me/{normalizedHandle}...</p>
+      </div>
+    );
+
+  if (invalidHandle)
+    return (
+      <div className="grid min-h-screen place-items-center bg-lavender px-6 text-center">
+        <div className="max-w-md">
+          <LogoMark className="mx-auto size-14" />
+          <h1 className="mt-6 text-4xl font-semibold tracking-display sm:text-5xl">
+            Page not found
+          </h1>
+          <p className="mt-3 text-ink-3">
+            That URL isn&apos;t a valid Shob Link username. Usernames must be 2–30 characters using letters, numbers, hyphens, underscores, or dots.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button onClick={() => navigate("/")}>Back to home</Button>
+            <Button variant="secondary" onClick={() => navigate("/signup")}>
+              Create your Shob Link
+            </Button>
+          </div>
+        </div>
       </div>
     );
 
   if (!base)
     return (
       <div className="grid min-h-screen place-items-center bg-lavender px-6 text-center">
-        <div>
+        <div className="max-w-md">
           <LogoMark className="mx-auto size-14" />
-          <h1 className="mt-6 text-5xl font-semibold tracking-display">
-            This page doesn't exist… yet
+          <h1 className="mt-6 text-4xl font-semibold tracking-display sm:text-5xl">
+            This page doesn&apos;t exist… yet
           </h1>
-          <p className="mt-2 text-ink-3">
-            shoblink.me/{handle} is available. Claim it before someone else does.
+          <p className="mt-2 break-words text-ink-3">
+            shoblink.me/{normalizedHandle} is available. Claim it before someone else does.
           </p>
-          <div className="mt-6 flex justify-center gap-2">
-            <Button onClick={() => navigate(`/signup?handle=${encodeURIComponent(handle)}`)}>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button onClick={() => navigate(`/signup?handle=${encodeURIComponent(normalizedHandle)}`)}>
               Claim this link
             </Button>
             <Button variant="secondary" onClick={() => navigate("/")}>

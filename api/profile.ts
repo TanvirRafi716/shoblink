@@ -3,32 +3,16 @@ import { getSessionUserId, sanitizeColor, sanitizeImageUrl, sanitizeUrl, verifyC
 import { getSql, mapLinkRow, mapProfileRow } from './_lib/db.js';
 import { FREE_MAX_SOCIALS, FREE_THEME_ID, getUserPlan, validateServerHandle } from './_lib/plan.js';
 
-function detectDevice(ua: string): 'Mobile' | 'Tablet' | 'Desktop' {
-  const s = ua.toLowerCase();
-  if (/ipad|tablet|playbook|silk/.test(s)) return 'Tablet';
-  if (/mobile|iphone|ipod|android|blackberry|opera mini|iemobile/.test(s)) return 'Mobile';
-  return 'Desktop';
-}
-
-function detectReferrer(ref: string): string {
-  const s = ref.toLowerCase();
-  if (!s) return 'Direct';
-  if (s.includes('instagram')) return 'Instagram';
-  if (s.includes('youtube') || s.includes('youtu.be')) return 'YouTube';
-  if (s.includes('tiktok')) return 'TikTok';
-  if (s.includes('twitter') || s.includes('t.co') || s.includes('x.com')) return 'X';
-  if (s.includes('facebook') || s.includes('fb.')) return 'Facebook';
-  if (s.includes('linkedin')) return 'LinkedIn';
-  return 'Other';
-}
-
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const sql = getSql();
 
     if (req.method === 'GET') {
-      const username = ((req.query.username as string) || '').trim().toLowerCase().slice(0, 30);
+      const username = ((req.query.username as string) || '').trim().toLowerCase();
       if (!username) return res.status(400).json({ error: 'username is required' });
+      if (username.length < 2 || username.length > 30 || !/^[a-z0-9_.-]+$/.test(username)) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
 
       const [profileRow] = await sql`
         SELECT * FROM profiles WHERE LOWER(username) = ${username} AND published = TRUE
@@ -41,28 +25,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ORDER BY sort_order ASC
       `;
 
-      // Record a real page view (auto-create page_views table if missing)
-      try {
-        await sql`
-          CREATE TABLE IF NOT EXISTS page_views (
-            id BIGSERIAL PRIMARY KEY,
-            user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            device TEXT NOT NULL DEFAULT 'Mobile',
-            referrer TEXT NOT NULL DEFAULT 'Direct',
-            viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-          )
-        `;
-        const ua = String(req.headers['user-agent'] || '');
-        const ref = String(req.headers['referer'] || '');
-        const device = detectDevice(ua);
-        const source = detectReferrer(ref);
-        await sql`
-          INSERT INTO page_views (user_id, device, referrer)
-          VALUES (${profileRow.user_id}, ${device}, ${source})
-        `;
-      } catch {
-        // Best-effort view tracking
-      }
+      // Cache public profile at Vercel Edge CDN for 30s, serving stale up to 60s while revalidating
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=60');
 
       return res.status(200).json({
         profile: mapProfileRow(profileRow),
@@ -72,6 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     if (req.method === 'PUT') {
+      res.setHeader('Cache-Control', 'no-store');
       if (!verifyCsrfOrigin(req)) {
         return res.status(403).json({ error: 'Cross-origin request blocked' });
       }
@@ -83,7 +48,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const cleanHandle = String(profile.username || '')
         .toLowerCase()
-        .replace(/[^a-z0-9_.]/g, '')
+        .replace(/[^a-z0-9_.-]/g, '')
         .slice(0, 30);
 
       if (cleanHandle) {

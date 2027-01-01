@@ -1,6 +1,9 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { checkRateLimit, getClientIp } from './_lib/auth.js';
+import { ensureDailyAnalyticsTables } from './_lib/analytics.js';
 import { getSql } from './_lib/db.js';
+
+const RECENT_CLICK_RETENTION = 25;
 
 function detectDevice(ua: string): 'Mobile' | 'Tablet' | 'Desktop' {
   const s = ua.toLowerCase();
@@ -9,9 +12,26 @@ function detectDevice(ua: string): 'Mobile' | 'Tablet' | 'Desktop' {
   return 'Desktop';
 }
 
-function detectReferrer(ref: string): string {
-  const s = ref.toLowerCase();
-  if (!s) return 'Direct';
+function detectReferrer(ref: string, requestHost: string): string {
+  const raw = ref.trim();
+  if (!raw) return 'Direct';
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    const ownHost = requestHost.split(':')[0].toLowerCase();
+    if (
+      host === ownHost ||
+      host === 'shoblink.me' ||
+      host === 'www.shoblink.me' ||
+      host === 'localhost' ||
+      host === '127.0.0.1'
+    ) {
+      return 'Direct';
+    }
+  } catch {
+    // Non-URL referrer string; fall through to keyword matching
+  }
+  const s = raw.toLowerCase();
   if (s.includes('instagram')) return 'Instagram';
   if (s.includes('youtube') || s.includes('youtu.be')) return 'YouTube';
   if (s.includes('tiktok')) return 'TikTok';
@@ -27,36 +47,48 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
+    res.setHeader('Cache-Control', 'no-store');
+
     const ip = getClientIp(req);
     if (!checkRateLimit(`click:${ip}`, 90, 60 * 1000)) {
       return res.status(429).json({ error: 'Too many requests' });
     }
 
-    const body = (req.body || {}) as { type?: string; username?: string; linkId?: string };
+    const body = (req.body || {}) as {
+      type?: string;
+      username?: string;
+      linkId?: string;
+      referrer?: string;
+    };
     const sql = getSql();
+    await ensureDailyAnalyticsTables(sql);
 
-    // Track a public page view (works for both visitors and owner testing)
+    // Track a public page view using daily aggregated counters
     if (body.type === 'view' && body.username) {
-      const cleanHandle = String(body.username).trim().toLowerCase().slice(0, 30);
+      const cleanHandle = String(body.username).trim().toLowerCase();
+      if (cleanHandle.length < 2 || cleanHandle.length > 30 || !/^[a-z0-9_.-]+$/.test(cleanHandle)) {
+        return res.status(404).json({ error: 'Profile not found' });
+      }
+
       const [profileRow] = await sql`
         SELECT user_id FROM profiles WHERE LOWER(username) = ${cleanHandle}
       `;
       if (!profileRow) return res.status(404).json({ error: 'Profile not found' });
 
-      await sql`
-        CREATE TABLE IF NOT EXISTS page_views (
-          id BIGSERIAL PRIMARY KEY,
-          user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-          device TEXT NOT NULL DEFAULT 'Mobile',
-          referrer TEXT NOT NULL DEFAULT 'Direct',
-          viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-      `;
       const ua = String(req.headers['user-agent'] || '');
-      const ref = String(req.headers['referer'] || '');
+      const rawRef =
+        typeof body.referrer === 'string'
+          ? body.referrer
+          : String(req.headers['referer'] || '');
+      const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+      const device = detectDevice(ua);
+      const referrer = detectReferrer(rawRef, reqHost);
+
       await sql`
-        INSERT INTO page_views (user_id, device, referrer)
-        VALUES (${profileRow.user_id}, ${detectDevice(ua)}, ${detectReferrer(ref)})
+        INSERT INTO daily_views (user_id, day, device, referrer, count)
+        VALUES (${profileRow.user_id}, CURRENT_DATE, ${device}, ${referrer}, 1)
+        ON CONFLICT (user_id, day, device, referrer)
+        DO UPDATE SET count = daily_views.count + 1
       `;
       return res.status(200).json({ ok: true });
     }
@@ -74,9 +106,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (!updated) return res.status(404).json({ error: 'Link not found' });
 
+    // Upsert daily click counter
+    await sql`
+      INSERT INTO daily_clicks (user_id, link_id, day, count)
+      VALUES (${updated.user_id}, ${updated.id}, CURRENT_DATE, 1)
+      ON CONFLICT (user_id, link_id, day)
+      DO UPDATE SET count = daily_clicks.count + 1
+    `;
+
+    // Record individual timestamp for recentActivity (last 8 shown) and prune older rows
     await sql`
       INSERT INTO click_events (link_id, user_id)
       VALUES (${updated.id}, ${updated.user_id})
+    `;
+    await sql`
+      DELETE FROM click_events
+      WHERE user_id = ${updated.user_id}
+        AND id NOT IN (
+          SELECT id FROM click_events
+          WHERE user_id = ${updated.user_id}
+          ORDER BY clicked_at DESC, id DESC
+          LIMIT ${RECENT_CLICK_RETENTION}
+        )
     `;
 
     return res.status(200).json({ ok: true, clicks: updated.clicks });

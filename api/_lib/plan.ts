@@ -78,8 +78,15 @@ export const RESERVED_HANDLES = new Set([
 
 export function validateServerHandle(handle: string): string | null {
   if (handle.length < 2) return 'Username must be at least 2 characters';
+  if (handle.length > 30) return 'Username must be 30 characters or fewer';
+  if (!/^[a-z0-9_.-]+$/.test(handle)) {
+    return 'Username can only contain letters, numbers, hyphens, underscores, and dots';
+  }
   if (handle.startsWith('.') || handle.endsWith('.') || handle.includes('..')) {
     return 'Username cannot start, end, or repeat dots';
+  }
+  if (handle.startsWith('-') || handle.endsWith('-') || handle.includes('--')) {
+    return 'Username cannot start, end, or repeat hyphens';
   }
   if (RESERVED_HANDLES.has(handle)) {
     return `"${handle}" is a reserved name — please choose another username`;

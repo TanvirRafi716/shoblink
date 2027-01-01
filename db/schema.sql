@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS links (
 
 CREATE INDEX IF NOT EXISTS idx_links_user_order ON links (user_id, sort_order);
 
+-- Bounded recent-activity log (pruned per user to latest 25 clicks for recentActivity timestamps)
 CREATE TABLE IF NOT EXISTS click_events (
   id BIGSERIAL PRIMARY KEY,
   link_id TEXT NOT NULL REFERENCES links(id) ON DELETE CASCADE,
@@ -70,15 +71,28 @@ CREATE TABLE IF NOT EXISTS click_events (
 
 CREATE INDEX IF NOT EXISTS idx_clicks_user_time ON click_events (user_id, clicked_at DESC);
 
-CREATE TABLE IF NOT EXISTS page_views (
-  id BIGSERIAL PRIMARY KEY,
+-- Daily aggregated page-view counters (replaces per-view page_views event rows)
+CREATE TABLE IF NOT EXISTS daily_views (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day DATE NOT NULL,
   device TEXT NOT NULL DEFAULT 'Mobile',
   referrer TEXT NOT NULL DEFAULT 'Direct',
-  viewed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, day, device, referrer)
 );
 
-CREATE INDEX IF NOT EXISTS idx_views_user_time ON page_views (user_id, viewed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_daily_views_user_day ON daily_views (user_id, day DESC);
+
+-- Daily aggregated link-click counters (replaces per-click scans on click_events)
+CREATE TABLE IF NOT EXISTS daily_clicks (
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  link_id TEXT NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+  day DATE NOT NULL,
+  count INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (user_id, link_id, day)
+);
+
+CREATE INDEX IF NOT EXISTS idx_daily_clicks_user_day ON daily_clicks (user_id, day DESC);
 
 CREATE TABLE IF NOT EXISTS coupons (
   code TEXT PRIMARY KEY,

@@ -386,7 +386,7 @@ function ProfilePanel() {
               value={profile.username}
               onChange={(e) =>
                 updateProfile({
-                  username: e.target.value.toLowerCase().replace(/[^a-z0-9_.]/g, ""),
+                  username: e.target.value.toLowerCase().replace(/[^a-z0-9_.-]/g, "").slice(0, 30),
                 })
               }
             />

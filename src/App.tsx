@@ -1,4 +1,5 @@
 import { Suspense, lazy } from "react";
+import { Analytics } from "@vercel/analytics/react";
 import { AppProvider, useRoute } from "./store";
 import { SiteNav } from "./components/site";
 import Landing from "./pages/Landing";
@@ -42,7 +43,7 @@ function Router() {
       </Suspense>
     );
   }
-  if (first === "u" && second) {
+  if (first === "u" && second && route.segments.length === 2) {
     return (
       <Suspense fallback={<PageFallback />}>
         <PublicProfile handle={second} />
@@ -78,9 +79,10 @@ function Router() {
 
   // Direct username profile route: https://shoblink.me/rafi
   if (first) {
+    const rawHandle = route.segments.length === 1 ? first : route.segments.join("/");
     return (
       <Suspense fallback={<PageFallback />}>
-        <PublicProfile handle={first} />
+        <PublicProfile handle={rawHandle} />
       </Suspense>
     );
   }
@@ -99,6 +101,7 @@ export default function App() {
   return (
     <AppProvider>
       <Router />
+      <Analytics />
     </AppProvider>
   );
 }

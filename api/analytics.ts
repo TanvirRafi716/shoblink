@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { getSessionUserId } from './_lib/auth.js';
+import { ensureDailyAnalyticsTables } from './_lib/analytics.js';
 import { getSql } from './_lib/db.js';
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -8,21 +9,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(405).json({ error: 'Method not allowed' });
     }
 
+    res.setHeader('Cache-Control', 'private, no-store');
+
     const userId = getSessionUserId(req);
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
     const rawDays = Number(req.query.days || 30);
     const days = rawDays === 7 || rawDays === 90 ? rawDays : 30;
+    const lookbackDays = days - 1;
     const sql = getSql();
+    await ensureDailyAnalyticsTables(sql);
 
-    // Total clicks from links table
+    // Total all-time clicks from links table
     const [clickTotals] = await sql`
       SELECT COALESCE(SUM(clicks), 0)::int AS total_clicks
       FROM links
       WHERE user_id = ${userId}
     `;
 
-    // Recent clicks joined with link titles
+    // Recent clicks joined with link titles (individual timestamps)
     const recentClickRows = await sql`
       SELECT ce.id, ce.clicked_at, l.title
       FROM click_events ce
@@ -32,76 +37,65 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       LIMIT 8
     `;
 
-    // Daily clicks in range
+    // Daily clicks in range from daily_clicks counter table
     const clickSeriesRows = await sql`
-      SELECT TO_CHAR(DATE_TRUNC('day', clicked_at), 'YYYY-MM-DD') AS day, COUNT(*)::int AS cnt
-      FROM click_events
+      SELECT TO_CHAR(day, 'YYYY-MM-DD') AS day, SUM(count)::int AS cnt
+      FROM daily_clicks
       WHERE user_id = ${userId}
-        AND clicked_at >= NOW() - (${days}::int * INTERVAL '1 day')
-      GROUP BY 1
-      ORDER BY 1 ASC
+        AND day >= CURRENT_DATE - ${lookbackDays}::int
+      GROUP BY day
+      ORDER BY day ASC
     `;
 
-    // Page views (gracefully return zeros if page_views table hasn't been created yet)
-    let totalViews = 0;
-    let todayViews = 0;
-    let viewSeriesRows: { day: string; cnt: number }[] = [];
-    let deviceRows: { device: string; cnt: number }[] = [];
-    let sourceRows: { referrer: string; cnt: number }[] = [];
+    // Daily page views, devices, and sources from daily_views counter table
+    const [vt] = await sql`
+      SELECT
+        COALESCE(SUM(count), 0)::int AS total_views,
+        COALESCE(SUM(count) FILTER (WHERE day = CURRENT_DATE), 0)::int AS today_views
+      FROM daily_views
+      WHERE user_id = ${userId}
+        AND day >= CURRENT_DATE - ${lookbackDays}::int
+    `;
+    const totalViews = Number(vt?.total_views ?? 0);
+    const todayViews = Number(vt?.today_views ?? 0);
 
-    try {
-      const [vt] = await sql`
-        SELECT
-          COUNT(*)::int AS total_views,
-          COUNT(*) FILTER (WHERE viewed_at >= DATE_TRUNC('day', NOW()))::int AS today_views
-        FROM page_views
-        WHERE user_id = ${userId}
-          AND viewed_at >= NOW() - (${days}::int * INTERVAL '1 day')
-      `;
-      totalViews = vt?.total_views ?? 0;
-      todayViews = vt?.today_views ?? 0;
+    const viewSeriesRows = (await sql`
+      SELECT TO_CHAR(day, 'YYYY-MM-DD') AS day, SUM(count)::int AS cnt
+      FROM daily_views
+      WHERE user_id = ${userId}
+        AND day >= CURRENT_DATE - ${lookbackDays}::int
+      GROUP BY day
+      ORDER BY day ASC
+    `) as { day: string; cnt: number }[];
 
-      viewSeriesRows = (await sql`
-        SELECT TO_CHAR(DATE_TRUNC('day', viewed_at), 'YYYY-MM-DD') AS day, COUNT(*)::int AS cnt
-        FROM page_views
-        WHERE user_id = ${userId}
-          AND viewed_at >= NOW() - (${days}::int * INTERVAL '1 day')
-        GROUP BY 1
-        ORDER BY 1 ASC
-      `) as { day: string; cnt: number }[];
+    const deviceRows = (await sql`
+      SELECT device, SUM(count)::int AS cnt
+      FROM daily_views
+      WHERE user_id = ${userId}
+        AND day >= CURRENT_DATE - ${lookbackDays}::int
+      GROUP BY device
+    `) as { device: string; cnt: number }[];
 
-      deviceRows = (await sql`
-        SELECT device, COUNT(*)::int AS cnt
-        FROM page_views
-        WHERE user_id = ${userId}
-          AND viewed_at >= NOW() - (${days}::int * INTERVAL '1 day')
-        GROUP BY device
-      `) as { device: string; cnt: number }[];
+    const sourceRows = (await sql`
+      SELECT referrer, SUM(count)::int AS cnt
+      FROM daily_views
+      WHERE user_id = ${userId}
+        AND day >= CURRENT_DATE - ${lookbackDays}::int
+      GROUP BY referrer
+      ORDER BY cnt DESC
+      LIMIT 5
+    `) as { referrer: string; cnt: number }[];
 
-      sourceRows = (await sql`
-        SELECT referrer, COUNT(*)::int AS cnt
-        FROM page_views
-        WHERE user_id = ${userId}
-          AND viewed_at >= NOW() - (${days}::int * INTERVAL '1 day')
-        GROUP BY referrer
-        ORDER BY cnt DESC
-        LIMIT 5
-      `) as { referrer: string; cnt: number }[];
-    } catch {
-      // page_views table not migrated yet; return 0 views gracefully
-    }
-
-    // Build contiguous daily series for the last `days` days
+    // Build contiguous daily series for the last `days` UTC calendar days
     const clicksByDay = new Map(clickSeriesRows.map((r: any) => [String(r.day), Number(r.cnt)]));
     const viewsByDay = new Map(viewSeriesRows.map((r) => [String(r.day), Number(r.cnt)]));
     const series = [];
     const now = new Date();
 
     for (let i = days - 1; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
       const iso = d.toISOString().slice(0, 10);
-      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
       const views = viewsByDay.get(iso) ?? 0;
       const clicks = clicksByDay.get(iso) ?? 0;
       series.push({
@@ -128,8 +122,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         title: String(r.title),
         clickedAt: String(r.clicked_at),
       })),
-      devices: deviceRows,
-      sources: sourceRows,
+      devices: deviceRows.map((r) => ({ device: String(r.device), cnt: Number(r.cnt) })),
+      sources: sourceRows.map((r) => ({ referrer: String(r.referrer), cnt: Number(r.cnt) })),
     });
   } catch (err: any) {
     console.error('[api/analytics]', err);

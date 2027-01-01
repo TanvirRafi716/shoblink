@@ -102,7 +102,7 @@ export function ClaimForm({ id, onColor }: { id: string; onColor?: boolean }) {
           maxLength={30}
           placeholder="yourname"
           autoComplete="off"
-          onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z0-9_.]/g, ""))}
+          onChange={(e) => setName(e.target.value.replace(/[^a-zA-Z0-9_.-]/g, ""))}
         />
       </label>
       <button type="submit">
