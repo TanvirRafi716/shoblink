@@ -25,8 +25,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ORDER BY sort_order ASC
       `;
 
-      // Cache public profile at Vercel Edge CDN for 30s, serving stale up to 60s while revalidating
-      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=60');
+      // Cache public profile at Vercel Edge CDN for 5 min, serving stale up to 10 min while revalidating
+      res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600');
 
       return res.status(200).json({
         profile: mapProfileRow(profileRow),

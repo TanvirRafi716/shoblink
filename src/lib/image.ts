@@ -1,9 +1,9 @@
 /**
  * Resize and compress an uploaded image file in the browser into a compact
- * JPEG/WebP data URL that can be stored directly in Neon Postgres and served
- * reliably to every visitor on any device.
+ * WebP/JPEG, then upload it to Cloudflare R2 (via /api/upload) when configured.
+ * Falls back cleanly to the compressed data URL if R2 is not configured yet.
  */
-export function compressImageFile(
+function compressToDataUrl(
   file: File,
   maxDim = 400,
   quality = 0.82,
@@ -46,4 +46,29 @@ export function compressImageFile(
     };
     reader.readAsDataURL(file);
   });
+}
+
+export async function compressImageFile(
+  file: File,
+  maxDim = 400,
+  quality = 0.82,
+): Promise<string> {
+  const dataUrl = await compressToDataUrl(file, maxDim, quality);
+  try {
+    const res = await fetch("/api/upload", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ dataUrl }),
+    });
+    if (res.ok) {
+      const payload = (await res.json()) as { configured?: boolean; url?: string };
+      if (payload.configured && payload.url) {
+        return payload.url;
+      }
+    }
+  } catch {
+    // Graceful fallback to compressed data URL
+  }
+  return dataUrl;
 }
